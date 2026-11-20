@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mavis Scope · Guide</title>
+  <link rel="stylesheet" href="css/theme.css">
+</head>
+<body class="info">
+<div class="info-wrap">
+  <h1>Mavis <span>Scope</span></h1>
+  <p class="lead">A custom oscilloscope for learning how an analog synth works. It shows what the Moog Mavis is producing in several ways, explains each one here, and has Claude next to it to answer questions.</p>
+  <a class="cta" href="scope.html" target="scope-gui">Open the scope →</a>
+
+  <div class="toc">
+    <a class="btn" href="#how">How it works</a>
+    <a class="btn" href="#path">Signal path</a>
+    <a class="btn" href="#waveform">Waveform</a>
+    <a class="btn" href="#spectrum">Spectrum</a>
+    <a class="btn" href="#readouts">Readouts</a>
+    <a class="btn" href="#envelope">Envelope</a>
+    <a class="btn" href="#spectrogram">Spectrogram</a>
+    <a class="btn" href="#history">History</a>
+    <a class="btn" href="#chat">Ask Claude</a>
+    <a class="btn" href="#concepts">Concepts</a>
+    <a class="btn" href="#setup">Setup</a>
+  </div>
+
+  <h2 id="how">How it works</h2>
+  <p>There are two kinds of view:</p>
+  <table>
+    <tr><th>Snapshot views: “now”, a short slice</th><th>History views: the whole buffer</th></tr>
+    <tr><td>Waveform · Spectrum · Readouts</td><td>History · Envelope · Spectrogram</td></tr>
+  </table>
+  <p>Everything is tied to <strong>one cursor</strong> (the amber line in the history views). The snapshot views always show the slice of signal at the cursor; the amber shading marks exactly which samples the Spectrum and Readouts are using.</p>
+  <ul>
+    <li><strong>Live</strong>: the cursor stays at “now” and everything updates continuously.</li>
+    <li><strong>Frozen</strong>: capture stops. Click or drag in any history view to move the cursor; the snapshot views follow. Clicking a history view while live freezes it at that moment.</li>
+    <li>The history views share one time axis: zooming one zooms all of them, so they always line up.</li>
+  </ul>
+  <table>
+    <tr><th>Control</th><th>Does</th></tr>
+    <tr><td><kbd>Space</kbd> / Freeze button</td><td>Toggle Live ↔ Frozen</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd> (<kbd>⇧</kbd> for bigger steps)</td><td>Move the cursor by 10 ms (100 ms)</td></tr>
+    <tr><td>History views: wheel or pinch</td><td>Zoom time around the mouse</td></tr>
+    <tr><td>History views: two-finger swipe or <kbd>⇧</kbd> wheel</td><td>Pan</td></tr>
+    <tr><td>History views: click or drag</td><td>Place the cursor</td></tr>
+    <tr><td>Waveform: wheel / <kbd>⌥</kbd> wheel / drag</td><td>Time per screen / vertical gain / trigger level</td></tr>
+    <tr><td>Double-click any view</td><td>Reset its zoom</td></tr>
+    <tr><td>Window selector</td><td>How many samples Spectrum and Readouts use (see <a href="#c-window">FFT window</a>)</td></tr>
+  </table>
+
+  <h2 id="path">Signal path</h2>
+<pre>VCO ──► VCF ──► VCA ──► headphone out ──► Bela ──► this GUI
+ │        ▲        ▲
+ pitch &  EG/LFO   EG
+ shape</pre>
+  <table>
+    <tr><th>Stage</th><th>What it does</th><th>Where to see it</th></tr>
+    <tr><td>VCO (oscillator)</td><td>Creates the raw wave and sets the pitch</td><td>Waveform shape, Frequency, harmonic pattern in Spectrum</td></tr>
+    <tr><td>VCF (filter)</td><td>Removes frequencies above the cutoff; resonance boosts around it</td><td>Spectrum (high harmonics drop), Brightness, Spectrogram</td></tr>
+    <tr><td>VCA (amplifier)</td><td>Controls loudness over time, driven by the envelope</td><td>Envelope, History, RMS</td></tr>
+    <tr><td>EG / LFO (modulation)</td><td>Move the other stages over time</td><td>Envelope, Spectrogram, History</td></tr>
+  </table>
+
+  <h2>Views</h2>
+
+  <div class="card" id="waveform">
+    <h3>Waveform <span class="tag">snapshot</span></h3>
+    <dl>
+      <dt>What</dt><dd>A few cycles of the signal, like a classic oscilloscope. X = time, Y = amplitude (±1 = full scale).</dd>
+      <dt>How it stays still</dt><dd>The <a href="#c-trigger">trigger</a> waits for the signal to rise through the dashed amber line and always starts drawing from there. “trig'd” = locked; “auto” = no crossing found, so the view free-runs.</dd>
+      <dt>Synth link</dt><dd>The oscillator's shape (saw = ramp, square/pulse = flat tops) and how the filter rounds it off.</dd>
+      <dt>Try</dt><dd>Close the filter cutoff slowly: the sharp corners of the wave get rounder. Switch the oscillator wave and compare shapes.</dd>
+    </dl>
+  </div>
+
+  <div class="card" id="spectrum">
+    <h3>Spectrum <span class="tag">snapshot</span></h3>
+    <dl>
+      <dt>What</dt><dd>Which frequencies are in the sound right now, and how loud each one is. X = frequency (log scale, 20 Hz–20 kHz), Y = level in <a href="#c-dbfs">dBFS</a>.</dd>
+      <dt>How to read</dt><dd>A pitched note is a row of peaks: the first is the fundamental (the note), the rest are <a href="#c-harmonics">harmonics</a> at 2×, 3×, 4×… The dashed numbered lines mark where harmonics of the detected pitch should be. Amber dots = strongest peaks. Hover to read any point.</dd>
+      <dt>Synth link</dt><dd>Oscillator shape = harmonic pattern (saw: all harmonics; square: odd ones only). Filter cutoff = where the peaks start falling. Resonance = a bump near the cutoff.</dd>
+      <dt>Try</dt><dd>Sweep the cutoff and watch the right side of the peak row drop. Turn up resonance and look for the bump.</dd>
+    </dl>
+  </div>
+
+  <div class="card" id="envelope">
+    <h3>Envelope <span class="tag">history</span></h3>
+    <dl>
+      <dt>What</dt><dd>Loudness over time, one value every 10 ms. Line = peak level, fill = RMS (average energy). Y in dBFS.</dd>
+      <dt>Synth link</dt><dd>The VCA and envelope generator: attack (rise), decay (fall), sustain (plateau), release (fade after the key is let go).</dd>
+      <dt>Try</dt><dd>Play short notes and change the attack and decay controls; the shape of each “hill” follows.</dd>
+    </dl>
+  </div>
+
+  <div class="card" id="spectrogram">
+    <h3>Spectrogram <span class="tag">history</span></h3>
+    <dl>
+      <dt>What</dt><dd>The spectrum over time, as a heat map. X = time, Y = frequency (log), color = level (dark = quiet, yellow = loud).</dd>
+      <dt>How to read</dt><dd>A held note is a set of horizontal stripes (the harmonics). Stripes that fade out higher up show filtering. Wavy stripes = vibrato.</dd>
+      <dt>Synth link</dt><dd>Filter sweeps, LFO modulation, glide between notes: anything that changes the sound over time.</dd>
+      <dt>Try</dt><dd>Hold a note and sweep the cutoff: the top edge of the stripes moves up and down.</dd>
+    </dl>
+  </div>
+
+  <div class="card" id="history">
+    <h3>History <span class="tag">history</span></h3>
+    <dl>
+      <dt>What</dt><dd>The raw signal for the last 2/5/10 s (History selector). Starts as a thin strip; ⤢ expands it. Zoom far enough and you see individual cycles.</dd>
+      <dt>Use</dt><dd>Navigation: see where things happened and drag the cursor there. The amber shading is the slice the snapshot views are using.</dd>
+    </dl>
+  </div>
+
+  <h2 id="readouts">Readouts</h2>
+  <p>Numbers computed from the snapshot at the cursor, refreshed 10 times per second. They show “—” when the signal is silent or has no clear pitch.</p>
+
+  <div class="card" id="r-frequency">
+    <h3>Frequency · Note</h3>
+    <dl>
+      <dt>What</dt><dd>The pitch in Hz (cycles per second) and the nearest musical note, with how far off it is in cents (100 cents = 1 semitone).</dd>
+      <dt>How</dt><dd>Compares the signal with delayed copies of itself (autocorrelation, McLeod method) and finds the delay at which it repeats: that delay is one period.</dd>
+      <dt>Synth link</dt><dd>VCO pitch and tuning. A440 = 440 Hz; one octave up doubles the frequency.</dd>
+    </dl>
+  </div>
+  <div class="card" id="r-tuner">
+    <h3>Tuner</h3>
+    <dl>
+      <dt>What</dt><dd>How far the pitch is from the nearest note. The needle shows cents (100 cents = 1 semitone); the green zone is ±5 cents, which sounds in tune to most ears.</dd>
+      <dt>How to read</dt><dd>Needle left = flat (too low): turn the pitch up. Right = sharp (too high): turn it down. The text gives the distance in cents and in Hz, plus the exact target frequency.</dd>
+      <dt>Note</dt><dd>Cents are the same size at every pitch, but Hz aren't: 10 cents is about 0.6 Hz at A2 (110 Hz) and 2.5 Hz at A4 (440 Hz). Turn the Mavis's fine tune slowly near the target.</dd>
+    </dl>
+  </div>
+  <div class="card" id="r-tempo">
+    <h3>Tempo (BPM)</h3>
+    <dl>
+      <dt>What</dt><dd>Beats per minute of the notes you play, measured over the last 8 seconds.</dd>
+      <dt>How</dt><dd>Every 11.6 ms the spectrogram column is compared with the previous one; a big jump means a note started, including legato changes with no gap. The algorithm then looks for the time interval that best repeats between those note starts (autocorrelation). Confidence = how regular the pulse is.</dd>
+      <dt>When it shows “—”</dt><dd>Fewer than 4 clear notes in 8 s, or the notes aren't regular enough (a held drone, a filter sweep, free playing). Rhythms can read as half or double the tempo you count; the estimate prefers 80–160 BPM.</dd>
+    </dl>
+  </div>
+  <div class="card" id="r-vpp">
+    <h3>Peak-to-peak</h3>
+    <dl>
+      <dt>What</dt><dd>Distance from the lowest to the highest point of the wave in the window (max 2.0 = full scale both ways).</dd>
+      <dt>Note</dt><dd>Close to 2.0 means you're near clipping; lower the Mavis volume.</dd>
+    </dl>
+  </div>
+  <div class="card" id="r-rms">
+    <h3>RMS</h3>
+    <dl>
+      <dt>What</dt><dd>Root-mean-square: the average energy of the signal, in dBFS. Closer to how loud it sounds than peak-to-peak.</dd>
+      <dt>Note</dt><dd>A full-scale sine is −3 dB. Two waves with the same peak-to-peak can have different RMS (a square is “louder” than a saw).</dd>
+    </dl>
+  </div>
+  <div class="card" id="r-brightness">
+    <h3>Brightness (spectral centroid)</h3>
+    <dl>
+      <dt>What</dt><dd>The “center of mass” of the spectrum in Hz: the average frequency, weighted by how loud each one is.</dd>
+      <dt>Synth link</dt><dd>Follows the filter cutoff: open it and brightness rises; close it and brightness falls toward the fundamental.</dd>
+    </dl>
+  </div>
+
+  <h2 id="chat">Ask Claude</h2>
+  <ul>
+    <li>Each message sends your question plus the current readouts, the strongest spectrum peaks and your settings. With “include screenshot”, a picture of the visible views is sent too, so Claude sees what you see.</li>
+    <li>It runs through Claude Code on this Mac (<code>claude -p</code>), using your existing subscription: no API key. It counts toward your plan's usage.</li>
+    <li>Claude can only read the screenshot: no commands, no file edits.</li>
+    <li>After every answer, a compact study note (question, 2–4 takeaways, tags, readouts at that moment) is appended to <code>notes/YYYY-MM-DD.md</code>.</li>
+    <li>“New chat” starts a fresh conversation; otherwise Claude remembers earlier questions.</li>
+  </ul>
+
+  <h2 id="concepts">Concepts</h2>
+  <div class="card" id="c-dbfs">
+    <h3>dBFS</h3>
+    <p>Decibels relative to full scale. 0 dB = the loudest the Bela input can capture; every −6 dB halves the amplitude; −100 dB is effectively silence. Amplitudes here are normalized (±1), not volts, because the Bela audio input isn't voltage-calibrated.</p>
+  </div>
+  <div class="card" id="c-harmonics">
+    <h3>Harmonics</h3>
+    <p>Any repeating wave is a sum of sine waves at whole-number multiples of its pitch: the fundamental (1×) plus harmonics (2×, 3×, …). The mix of harmonics is the timbre. A sine has only the fundamental; a saw has all harmonics, getting quieter (1/n); a square has only odd ones (1×, 3×, 5×…).</p>
+  </div>
+  <div class="card" id="c-window">
+    <h3>FFT window</h3>
+    <p>The spectrum is computed from a short slice of signal. Bigger slices separate frequencies more finely but blur fast changes.</p>
+    <table>
+      <tr><th>Samples</th><th>Length</th><th>Frequency detail</th></tr>
+      <tr><td>1024</td><td>23 ms</td><td>43 Hz</td></tr>
+      <tr><td>2048</td><td>46 ms</td><td>21.5 Hz</td></tr>
+      <tr><td>4096</td><td>93 ms</td><td>10.8 Hz</td></tr>
+      <tr><td>8192</td><td>186 ms</td><td>5.4 Hz</td></tr>
+    </table>
+    <p>Low notes need bigger windows: at 55 Hz the harmonics are only 55 Hz apart.</p>
+  </div>
+  <div class="card" id="c-trigger">
+    <h3>Trigger</h3>
+    <p>Without a trigger each screen would start at a random point in the cycle and the wave would jitter. The trigger finds the moment the signal rises through a set level and aligns every frame to it. A small hysteresis (the signal must first dip clearly below the level) keeps noise from causing false triggers.</p>
+  </div>
+  <div class="card" id="c-ac">
+    <h3>AC coupling</h3>
+    <p>The Bela audio inputs block DC. Audio passes fine, but constant or very slow signals (a held control voltage, a slow LFO by itself) won't display correctly. The envelope still shows because it changes how loud the audio is.</p>
+  </div>
+
+  <h2 id="setup">Setup</h2>
+<pre>Moog Mavis (headphone / VCA out) ──► Bela audio in (left)
+
+# 1. Build and run the streamer on the Bela
+scripts/deploy-bela.sh           # stop: scripts/deploy-bela.sh stop
+
+# 2. Run the local server
+npm start                        # → http://localhost:8090/</pre>
+  <ul>
+    <li>The Bela input gain is set to 0 dB (Bela's default is +10 dB, which can clip a headphone signal). If the signal looks small, raise the Mavis volume.</li>
+    <li>The Bela address defaults to <code>192.168.7.2</code> (USB). Click the status button in the scope to change it.</li>
+    <li>The input is also passed through to the Bela's audio output, so you can monitor from there.</li>
+  </ul>
+</div>
+</body>
+</html>

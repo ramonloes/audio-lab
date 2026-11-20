@@ -1,0 +1,6 @@
+.chat/
+node_modules/
+.DS_Store
+
+# personal study notes from the chat panel (kept local)
+notes/

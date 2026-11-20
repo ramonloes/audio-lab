@@ -1,0 +1,13 @@
+{
+  "name": "mavis-scope",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bela + Moog Mavis oscilloscope with a Claude tutor",
+  "scripts": {
+    "start": "node server/server.js",
+    "bela": "scripts/deploy-bela.sh",
+    "bela:stop": "scripts/deploy-bela.sh stop",
+    "bela:run": "scripts/deploy-bela.sh run"
+  }
+}

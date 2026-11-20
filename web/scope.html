@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mavis Scope</title>
+  <link rel="stylesheet" href="css/theme.css">
+</head>
+<body class="scope">
+  <header class="topbar">
+    <div class="brand">Mavis <span>Scope</span></div>
+    <button id="btn-freeze" class="btn primary" title="Space">❚❚ Freeze</button>
+    <label title="Samples used by Spectrum and Readouts">Window
+      <select id="sel-fft">
+        <option value="1024">1024 · 23 ms</option>
+        <option value="2048">2048 · 46 ms</option>
+        <option value="4096" selected>4096 · 93 ms</option>
+        <option value="8192">8192 · 186 ms</option>
+      </select>
+    </label>
+    <label>History
+      <select id="sel-hist">
+        <option value="2">2 s</option>
+        <option value="5" selected>5 s</option>
+        <option value="10">10 s</option>
+      </select>
+    </label>
+    <div class="toggles" id="toggles">
+      <button data-view="waveform">Waveform</button>
+      <button data-view="spectrum">Spectrum</button>
+      <button data-view="envelope">Envelope</button>
+      <button data-view="spectrogram">Spectrogram</button>
+      <button data-view="history">History</button>
+      <button data-view="readouts">Readouts</button>
+      <button data-view="chat">Chat</button>
+    </div>
+    <button id="btn-visuals" class="btn visuals-btn" title="Swap the scope views for generative visuals driven by the signal">✦ Visuals</button>
+    <div class="spacer"></div>
+    <button id="conn" class="btn conn" title="Click to change the Bela address"><span class="dot"></span><span id="conn-text">connecting…</span></button>
+    <a class="btn" href="/" target="scope-info">ⓘ Info</a>
+  </header>
+
+  <main class="layout" id="main">
+    <section id="views">
+      <div class="panel hidden" id="panel-visuals">
+        <div class="panel-head">
+          <span class="title">Visuals · Branch</span><span class="meta" id="meta-visuals"></span>
+          <span class="hint">a tree per note, plus sprouts while a sound holds · x = pitch · height + size = brightness</span>
+          <button class="mini" id="btn-visuals-knobs" title="Hide / show the controls">▴ Hide controls</button>
+          <button class="mini" id="btn-visuals-reset" title="Restore default parameters">Reset</button>
+        </div>
+        <div class="vis-controls" id="vis-controls"></div>
+        <div class="panel-body"><canvas id="cv-visuals"></canvas><div class="vignette"></div><div class="scanlines"></div></div>
+      </div>
+
+      <div class="panel" id="panel-waveform">
+        <div class="panel-head">
+          <span class="title">Waveform</span><span class="meta" id="meta-waveform"></span>
+          <span class="hint">wheel: time · ⌥ wheel: gain · drag: trigger level · double-click: reset</span>
+          <a class="info" href="/#waveform" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="panel-body"><canvas id="cv-waveform"></canvas></div>
+      </div>
+
+      <div class="panel" id="panel-spectrum">
+        <div class="panel-head">
+          <span class="title">Spectrum</span><span class="meta" id="meta-spectrum"></span>
+          <span class="hint">hover: read value · dashed lines: harmonics of the pitch</span>
+          <a class="info" href="/#spectrum" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="panel-body"><canvas id="cv-spectrum"></canvas></div>
+      </div>
+
+      <div class="panel" id="panel-envelope">
+        <div class="panel-head">
+          <span class="title">Envelope</span><span class="meta" id="meta-envelope"></span>
+          <span class="hint">line: peak · fill: RMS</span>
+          <a class="info" href="/#envelope" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="panel-body"><canvas id="cv-envelope"></canvas></div>
+      </div>
+
+      <div class="panel" id="panel-spectrogram">
+        <div class="panel-head">
+          <span class="title">Spectrogram</span><span class="meta" id="meta-spectrogram"></span>
+          <span class="hint">color: level (dB)</span>
+          <a class="info" href="/#spectrogram" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="panel-body"><canvas id="cv-spectrogram"></canvas></div>
+      </div>
+
+      <div class="panel" id="panel-history">
+        <div class="panel-head">
+          <span class="title">History</span><span class="meta" id="meta-history"></span>
+          <span class="hint">click: cursor (freezes) · wheel/pinch: zoom · swipe or ⇧ wheel: pan · double-click: reset</span>
+          <button class="mini" id="btn-expand" title="Expand / collapse">⤢</button>
+          <a class="info" href="/#history" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="panel-body"><canvas id="cv-history"></canvas></div>
+      </div>
+    </section>
+
+    <aside id="side">
+      <div class="panel" id="panel-readouts">
+        <div class="panel-head">
+          <span class="title">Readouts</span>
+          <a class="info" href="/#readouts" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="readouts">
+          <div class="readout wide">
+            <div class="label"><span>Frequency · Note</span><a href="/#r-frequency" target="scope-info">ⓘ</a></div>
+            <div class="value"><span id="r-freq">—</span><small>Hz</small><span id="r-note" style="margin-left:14px">—</span><span class="cents" id="r-cents"></span></div>
+            <div class="tuner" title="Needle: how far the pitch is from the nearest note, in cents (100 cents = 1 semitone)">
+              <div class="tuner-track">
+                <div class="tuner-zone"></div>
+                <div class="tuner-tick" style="left:25%"></div><div class="tuner-tick mid" style="left:50%"></div><div class="tuner-tick" style="left:75%"></div>
+                <div class="tuner-needle" id="tuner-needle"></div>
+              </div>
+              <div class="tuner-scale"><span>♭ −50</span><span>−25</span><span>0</span><span>+25</span><span>+50 ♯</span></div>
+              <div class="tuner-text" id="tuner-text">—</div>
+            </div>
+            <a class="label" style="margin-top:2px" href="/#r-tuner" target="scope-info">ⓘ tuner</a>
+          </div>
+          <div class="readout">
+            <div class="label"><span>Peak-to-peak</span><a href="/#r-vpp" target="scope-info">ⓘ</a></div>
+            <div class="value" id="r-vpp">—</div>
+          </div>
+          <div class="readout">
+            <div class="label"><span>RMS</span><a href="/#r-rms" target="scope-info">ⓘ</a></div>
+            <div class="value"><span id="r-rms">—</span><small>dB</small></div>
+          </div>
+          <div class="readout">
+            <div class="label"><span>Brightness</span><a href="/#r-brightness" target="scope-info">ⓘ</a></div>
+            <div class="value"><span id="r-bright">—</span><small>Hz</small></div>
+          </div>
+          <div class="readout">
+            <div class="label"><span>Tempo</span><a href="/#r-tempo" target="scope-info">ⓘ</a></div>
+            <div class="value"><span id="r-bpm">—</span><small>BPM</small></div>
+            <div class="sub" id="r-bpm-sub">needs ≥ 4 notes</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-chat">
+        <div class="panel-head">
+          <span class="title">Ask Claude</span><span class="meta" id="meta-chat"></span>
+          <button class="mini" id="btn-newchat" style="margin-left:auto" title="Start a new conversation">New chat</button>
+          <a class="info" href="/#chat" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="panel-body">
+          <div class="messages" id="messages">
+            <div class="empty-chat">Ask about what you see, e.g. “why does the spectrum have so many peaks?”<br>The current readouts and settings are sent with every message.</div>
+          </div>
+          <form class="chat-form" id="chat-form">
+            <textarea id="chat-input" placeholder="Ask… (Enter to send, Shift+Enter for a new line)"></textarea>
+            <div class="chat-row">
+              <label><input type="checkbox" id="chat-shot" checked> include screenshot</label>
+              <span class="spacer"></span>
+              <button class="btn primary" type="submit" id="chat-send">Send</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
