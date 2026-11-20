@@ -257,6 +257,14 @@ Env overrides: `PORT`, `SCOPE_MODEL` (default `sonnet`), `SCOPE_EFFORT` (default
 - Left out on purpose: kaleidoscope, feedback warp, particles, birth/death rings, the other patterns, demo riff.
 - Code: `web/js/visuals/branch.js`.
 
+## Camera (Raspberry Pi) — in progress
+- Setup and verification commands: [Camera.md](Camera.md).
+- Plan: the Pi only captures (`rpicam-vid` MJPEG over TCP). The Node server splits JPEG frames and relays them (same origin, so canvas filters can read pixels). Filters run in the browser and are driven by the audio features. Filters come from `img_edit_visuals` (Data Glitch, Slice Shift, Ghost Smear).
+- Test 2026-11-20: `rpicam-vid -t 0 -n --codec mjpeg --width 640 --height 480 --framerate 30 --listen -o tcp://0.0.0.0:8888`
+  - 30.1 fps steady, frame gap median 33 ms / p95 36 ms / max 42 ms, ~10 KB/frame, 0.26 MB/s, first frame after 0.9 s.
+  - `--listen` serves one client and then exits, so production needs a restart loop or a systemd service on the Pi.
+  - End-to-end latency not measured yet (point the camera at a stopwatch).
+
 ## Findings
 - Bela's default audio input gain is **+10 dB** (`-I` option). Our project sets **0 dB** so a headphone-level signal doesn't clip.
 - `Gui::sendBuffer` sends two frames per buffer (header `"id/type"` + data), so we use `WSServer` with one binary frame instead.
