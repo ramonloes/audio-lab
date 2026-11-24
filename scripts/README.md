@@ -24,4 +24,5 @@ scripts/deploy-bela.sh stop bela.local
 - Bela connected and reachable (USB → `192.168.7.2`).
 - SSH access as `root` (no password on a default Bela image).
 - Run from anywhere: the script finds the project folder by itself.
+- Before building, it sets the Bela's clock from the Mac. Bela has no battery-backed clock and boots at an old date (2016), which caused "clock skew" warnings and could skip rebuilding edited files.
 

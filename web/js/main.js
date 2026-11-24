@@ -10,6 +10,7 @@ import { EnvelopeView } from './views/envelope.js';
 import { SpectrogramView } from './views/spectrogram.js';
 import { fmtHz } from './views/common.js';
 import { Chat } from './chat.js';
+import { CameraView } from './camera/view.js';
 import { estimateTempo } from './dsp/tempo.js';
 import { SG_HOP } from './source/timeline.js';
 import { BranchVisuals, DEFAULT_PARAMS, PARAMS_VERSION } from './visuals/branch.js';
@@ -21,9 +22,9 @@ const SILENCE_DB = -70;        // below this RMS, pitch/brightness are not shown
 const TEMPO_SECONDS = 8;       // tempo looks at the last 8 s of note onsets
 const TEMPO_MS = 500;          // tempo refresh rate
 const IN_TUNE_CENTS = 5;       // needle turns green within ±5 cents
-const DEFAULT_VISIBLE = { visuals: false, waveform: true, spectrum: true, envelope: false, spectrogram: false, history: true, readouts: true, chat: true };
+const DEFAULT_VISIBLE = { camera: false, visuals: false, waveform: true, spectrum: true, envelope: false, spectrogram: false, history: true, readouts: true, chat: true };
 const $ = (id) => document.getElementById(id);
-const SCOPE_VIEWS = ['visuals', 'waveform', 'spectrum', 'envelope', 'spectrogram', 'history'];
+const SCOPE_VIEWS = ['camera', 'visuals', 'waveform', 'spectrum', 'envelope', 'spectrogram', 'history'];
 const VIS_CONTROLS = [
   { group: 'Note engine' },
   { key: 'sensitivity', label: 'Sensitivity', min: 1, max: 10, step: 1, fmt: (v) => `${v}` },
@@ -54,6 +55,7 @@ class App {
       visible: { ...DEFAULT_VISIBLE, ...(saved.visible || {}), ...(saved.visuals ? { visuals: true } : {}) },
       historyExpanded: !!saved.historyExpanded,
       visKnobs: saved.visKnobs !== false,
+      camera: saved.camera || null,
       visParams: { ...DEFAULT_PARAMS, ...(saved.visVersion === PARAMS_VERSION ? saved.visParams : {}) },
     };
     this.sampleRate = 44100;
@@ -77,6 +79,9 @@ class App {
     });
     this.visuals.setParams(this.state.visParams);
     this.buildVisualControls();
+    this.camera = new CameraView($('cv-camera'), this, {
+      metaEl: $('meta-camera'), controlsEl: $('cam-controls'), settings: this.state.camera, onChange: () => this.save(),
+    });
     this.chat = new Chat(this);
     this.bindUi();
     this.applyVisibility();
@@ -91,7 +96,8 @@ class App {
 
   save() {
     const { fftSize, historySeconds, visible, historyExpanded, visParams, visKnobs } = this.state;
-    localStorage.setItem('scope.settings', JSON.stringify({ fftSize, historySeconds, visible, historyExpanded, visParams, visKnobs, visVersion: PARAMS_VERSION }));
+    const camera = this.camera?.s;
+    localStorage.setItem('scope.settings', JSON.stringify({ fftSize, historySeconds, visible, historyExpanded, visParams, visKnobs, visVersion: PARAMS_VERSION, camera }));
   }
 
   // ---------- data ----------
@@ -274,7 +280,7 @@ class App {
   // Stack the visible views into one PNG.
   screenshot() {
     const items = SCOPE_VIEWS.filter((k) => this.state.visible[k])
-      .map((k) => ({ k, v: k === 'visuals' ? { w: this.visuals.W, h: this.visuals.H, canvas: this.visuals.canvas } : this.views[k] }))
+      .map((k) => ({ k, v: k === 'visuals' ? { w: this.visuals.W, h: this.visuals.H, canvas: this.visuals.canvas } : k === 'camera' ? this.camera : this.views[k] }))
       .filter(({ v }) => v.w > 2);
     if (!items.length) return null;
     const scale = Math.min(1, 1200 / Math.max(...items.map(({ v }) => v.w)));
@@ -325,6 +331,12 @@ class App {
       this.state.visible.visuals = !this.state.visible.visuals;
       this.applyVisibility(); this.save();
     });
+    $('btn-camera').addEventListener('click', () => {
+      this.state.visible.camera = !this.state.visible.camera;
+      this.applyVisibility(); this.save();
+    });
+    $('btn-camera-knobs').addEventListener('click', () => { this.camera.toggleControls(); this.applyVisibility(); });
+    $('btn-camera-reset').addEventListener('click', () => this.camera.reset());
     $('btn-visuals-knobs').addEventListener('click', () => {
       this.state.visKnobs = !this.state.visKnobs;
       this.applyVisibility(); this.save();
@@ -373,6 +385,9 @@ class App {
     for (const k of Object.keys(DEFAULT_VISIBLE)) $(`panel-${k}`).classList.toggle('hidden', !v[k]);
     for (const b of document.querySelectorAll('#toggles button')) b.classList.toggle('on', !!v[b.dataset.view]);
     $('btn-visuals').classList.toggle('on', !!v.visuals);
+    $('btn-camera').classList.toggle('on', !!v.camera);
+    this.camera?.setActive(!!v.camera);
+    if (this.camera) $('btn-camera-knobs').textContent = this.camera.s.showControls ? '▴ Hide controls' : '▾ Show controls';
     $('vis-controls').classList.toggle('hidden', !this.state.visKnobs);
     $('btn-visuals-knobs').textContent = this.state.visKnobs ? '▴ Hide controls' : '▾ Show controls';
     $('main').classList.toggle('no-side', !v.readouts && !v.chat);
@@ -382,6 +397,7 @@ class App {
   loop() {
     const now = performance.now();
     this.computeSnapshot(now);
+    if (this.state.visible.camera) this.camera.draw(now);
     if (this.state.visible.visuals) {
       this.visuals.draw(now);
       const n = this._lastNote;

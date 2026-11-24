@@ -112,6 +112,16 @@
     </dl>
   </div>
 
+  <div class="card" id="camera">
+    <h3>Camera · Glitch <span class="tag">extra</span></h3>
+    <dl>
+      <dt>What</dt><dd>Live video from the Raspberry Pi camera, run through the Data Glitch, Slice Shift and Ghost Smear filters. The filters are driven by the Mavis signal. Turn it on with <strong>◉ Camera</strong> in the top bar.</dd>
+      <dt>Follow signal</dt><dd><strong>Loudness → amount</strong>: louder = more glitch, silence = clean image. <strong>Notes → punch</strong>: every note start gives a burst and (with “New glitch: on each note”) a new random pattern. <strong>Brightness → split</strong>: opening the filter cutoff pulls the RGB channels apart and shifts slices further. <strong>Pitch → slices</strong>: high notes = thin slices and a wider ghost.</dd>
+      <dt>Sliders</dt><dd>Each filter's own sliders set the base amount; the Follow signal knobs decide how much the sound bends it (0% = sound has no effect).</dd>
+      <dt>Setup</dt><dd>The Pi must be streaming (<code>rpicam-vid … --listen</code>, see Camera.md) and its address set in <code>config.local.json</code>. The header shows camera fps, processing time per frame, loudness and the note count.</dd>
+    </dl>
+  </div>
+
   <h2 id="readouts">Readouts</h2>
   <p>Numbers computed from the snapshot at the cursor, refreshed 10 times per second. They show “—” when the signal is silent or has no clear pitch.</p>
 

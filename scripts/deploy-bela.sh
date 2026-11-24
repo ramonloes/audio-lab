@@ -18,6 +18,10 @@ if [[ "$MODE" == "stop" ]]; then
   exit 0
 fi
 
+# Bela has no battery-backed clock (boots at an old date). Sync it to this Mac so make's
+# timestamp checks are correct and edited files always get rebuilt.
+ssh "root@$HOST" "date -u -s @$(date -u +%s) > /dev/null"
+
 if [[ "$MODE" == "deploy" ]]; then
   DIR="$(cd "$(dirname "$0")/.." && pwd)"
   ssh "root@$HOST" "mkdir -p /root/Bela/projects/$PROJECT"

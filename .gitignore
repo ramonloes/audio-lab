@@ -4,3 +4,6 @@ node_modules/
 
 # personal study notes from the chat panel (kept local)
 notes/
+
+# local machine settings (Pi address etc.)
+config.local.json

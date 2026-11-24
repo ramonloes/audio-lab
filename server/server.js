@@ -1,6 +1,7 @@
 // Local server: serves web/, and runs Claude Code headless (`claude -p`) for the chat panel.
 // Uses the logged-in Claude Code subscription — no API key. Listens on 127.0.0.1 only.
 import http from 'node:http';
+import net from 'node:net';
 import fs from 'node:fs/promises';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,12 @@ const MODEL = process.env.SCOPE_MODEL || 'sonnet';
 const EFFORT = process.env.SCOPE_EFFORT || 'low';
 const CLAUDE = process.env.CLAUDE_BIN || 'claude';
 const TIMEOUT_MS = 180_000;
+
+// Local, untracked settings (e.g. the Pi's address). See config.local.example.json.
+let LOCAL = {};
+try { LOCAL = JSON.parse(await fs.readFile(path.join(ROOT, 'config.local.json'), 'utf8')); } catch { /* optional */ }
+const PI_HOST = process.env.PI_HOST || LOCAL.piHost || null;
+const PI_PORT = +(process.env.PI_PORT || LOCAL.piPort || 8888);
 
 for (const d of [NOTES, WORK]) if (!existsSync(d)) mkdirSync(d, { recursive: true });
 
@@ -191,8 +198,59 @@ async function handleChat(req, res) {
   }
 }
 
+// ---------- camera relay ----------
+// rpicam-vid --listen serves a single TCP client, so the server holds the one connection
+// and fans frames out to browser clients. Connects on the first viewer and disconnects
+// 5 s after the last one leaves. Frames go to the browser length-prefixed: [uint32 BE length][jpeg].
+const SOI = Buffer.from([0xff, 0xd8]), EOI = Buffer.from([0xff, 0xd9]);
+const camera = {
+  clients: new Set(), sock: null, status: PI_HOST ? 'idle' : 'not configured', frames: 0, fps: 0, _last: 0, _idle: null,
+  connect() {
+    if (this.sock || !PI_HOST) return;
+    this.status = 'connecting';
+    let buf = Buffer.alloc(0);
+    const sock = (this.sock = net.connect(PI_PORT, PI_HOST, () => { this.status = 'streaming'; }));
+    sock.on('data', (d) => {
+      buf = buf.length ? Buffer.concat([buf, d]) : d;
+      for (;;) {
+        const s = buf.indexOf(SOI);
+        if (s < 0) { buf = Buffer.alloc(0); break; }
+        const e = buf.indexOf(EOI, s + 2);
+        if (e < 0) { buf = buf.subarray(s); break; }
+        const jpg = buf.subarray(s, e + 2);
+        buf = buf.subarray(e + 2);
+        this.frames++;
+        const head = Buffer.alloc(4);
+        head.writeUInt32BE(jpg.length);
+        for (const res of this.clients) { res.write(head); res.write(jpg); }
+      }
+    });
+    sock.on('error', () => {});
+    sock.on('close', () => {
+      this.sock = null;
+      if (this.clients.size) { this.status = 'waiting for Pi'; setTimeout(() => this.clients.size && this.connect(), 1500); }
+      else this.status = 'idle';
+    });
+  },
+  add(res) { clearTimeout(this._idle); this.clients.add(res); this.connect(); },
+  remove(res) {
+    this.clients.delete(res);
+    if (!this.clients.size) this._idle = setTimeout(() => { if (!this.clients.size && this.sock) this.sock.destroy(); }, 5000);
+  },
+};
+setInterval(() => { camera.fps = camera.frames - camera._last; camera._last = camera.frames; }, 1000);
+
+function handleCamera(req, res) {
+  if (req.url === '/api/camera/status') return send(res, 200, { configured: !!PI_HOST, status: camera.status, fps: camera.fps });
+  if (!PI_HOST) return send(res, 503, { error: 'Camera not configured: set piHost in config.local.json or PI_HOST' });
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' });
+  camera.add(res);
+  req.on('close', () => camera.remove(res));
+}
+
 // ---------- server ----------
 const server = http.createServer((req, res) => {
+  if (req.method === 'GET' && req.url.startsWith('/api/camera/')) return handleCamera(req, res);
   if (req.method === 'POST' && req.url === '/api/chat') return handleChat(req, res).catch((e) => send(res, 500, { error: e.message }));
   if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
   send(res, 405, 'Method not allowed', 'text/plain');
@@ -201,4 +259,5 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Mavis Scope: http://localhost:${PORT}/  (scope: /scope.html)`);
   console.log(`Chat: ${CLAUDE} -p, model ${MODEL}, effort ${EFFORT}. Notes -> ${path.relative(ROOT, NOTES)}/`);
+  console.log(`Camera: ${PI_HOST ? `Pi on port ${PI_PORT} (address from config)` : 'not configured (config.local.json)'}`);
 });

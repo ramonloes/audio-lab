@@ -34,14 +34,29 @@
       <button data-view="readouts">Readouts</button>
       <button data-view="chat">Chat</button>
     </div>
+    <button id="btn-camera" class="btn visuals-btn" title="Pi camera with glitch filters driven by the signal">◉ Camera</button>
     <button id="btn-visuals" class="btn visuals-btn" title="Swap the scope views for generative visuals driven by the signal">✦ Visuals</button>
     <div class="spacer"></div>
     <button id="conn" class="btn conn" title="Click to change the Bela address"><span class="dot"></span><span id="conn-text">connecting…</span></button>
-    <a class="btn" href="/" target="scope-info">ⓘ Info</a>
+    <a class="btn" href="/" target="scope-info" title="Guide: what each view and readout means">ⓘ</a>
   </header>
 
   <main class="layout" id="main">
     <section id="views">
+      <div class="panel hidden" id="panel-camera">
+        <div class="panel-head">
+          <span class="title">Camera · Glitch</span><span class="meta" id="meta-camera"></span>
+          <span class="hint">Pi video · filters follow loudness, notes, brightness and pitch</span>
+          <button class="mini" id="btn-camera-knobs" title="Hide / show the whole controls column">▴ Hide controls</button>
+          <button class="mini" id="btn-camera-reset" title="Restore default settings">Reset</button>
+          <a class="info" href="/#camera" target="scope-info" title="What is this?">ⓘ</a>
+        </div>
+        <div class="cam-body">
+          <div class="cam-controls" id="cam-controls"></div>
+          <div class="panel-body"><canvas id="cv-camera"></canvas></div>
+        </div>
+      </div>
+
       <div class="panel hidden" id="panel-visuals">
         <div class="panel-head">
           <span class="title">Visuals · Branch</span><span class="meta" id="meta-visuals"></span>

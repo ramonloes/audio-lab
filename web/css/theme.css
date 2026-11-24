@@ -107,6 +107,25 @@ main.layout.no-side #side { display: none; }
 .scanlines { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay;
   background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px); }
 
+/* camera */
+#panel-camera { flex: 4 1 0; min-height: 360px; }
+#panel-camera .panel-body { background: #060708; }
+.cam-body { flex: 1; min-height: 0; display: flex; }
+.cam-controls {
+  width: 300px; flex: none; overflow-y: auto; padding: 10px 12px; background: var(--panel-head);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px;
+}
+.cam-controls.hidden { display: none; }
+.cam-controls .vis-controls-row { gap: 8px 12px; }
+.cam-controls .vis-group { width: 100%; }
+.vis-group.fold { background: none; border: none; padding: 0; text-align: left; cursor: pointer; font: inherit; font-size: 11px; }
+.vis-group.fold:hover { color: var(--text); }
+.cam-controls .fader { width: calc(50% - 6px); }
+.vis-controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.chip { background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; cursor: pointer; color: var(--muted); }
+.chip.on { color: var(--accent); border-color: var(--accent); }
+.sel { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+
 /* ---------- readouts ---------- */
 #panel-readouts { flex: none; }
 .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }

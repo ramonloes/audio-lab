@@ -92,6 +92,18 @@ node scripts/pi-preview.mjs <PI_HOST>      # then open http://localhost:8091
 ```
 `pi-preview.mjs` splits the JPEG frames and re-serves them as an HTTP multipart stream, with a status line (connected · fps · frames). It reconnects automatically. Result: live video working (2026-11-20).
 
+## 7. Camera view in the scope
+- The scope server relays the Pi stream (`/api/camera/stream`, length-prefixed JPEG frames). It connects when the Camera panel opens and disconnects 5 s after it closes. The Pi serves only one client, so close `pi-preview.mjs` first.
+- The Pi address lives in `config.local.json` (gitignored), copied from `config.local.example.json`:
+  ```json
+  { "piHost": "<PI_HOST>", "piPort": 8888 }
+  ```
+  `PI_HOST` / `PI_PORT` environment variables override it.
+- In the GUI, **◉ Camera** adds the panel. Frames are decoded and resized in the browser (`createImageBitmap`), filtered (`web/js/camera/filters.js`, ported unchanged from `img_edit_visuals`), then shown.
+- Audio links (`web/js/camera/view.js`): loudness → streaks/blocks/noise/slices/ghost opacity; note onsets (spectral flux) → burst + new random seed; brightness → RGB split + slice shift; pitch → slice height (inverse) + ghost offset.
+- Filter cost measured in Node: 640×480 → glitch 6.5 ms, slice 0.6 ms, ghost 4.5 ms (all three ≈ 12 ms, OK for 30 fps).
+- Tested end to end with a fake Pi (a TCP server replaying a JPEG): frames decode, filters apply, onsets register.
+
 ## Notes / open items
 - Purple/pink cast confirmed: it's the NoIR camera. Options if needed: a grayscale filter (hides the cast), a fixed white balance (`--awb` or `--awbgains`), or lean into it for effects.
 - `--listen` serves one client and then stops. For the app, the Pi needs a restart loop or a systemd service.
