@@ -210,6 +210,10 @@ const camera = {
     this.status = 'connecting';
     let buf = Buffer.alloc(0);
     const sock = (this.sock = net.connect(PI_PORT, PI_HOST, () => { this.status = 'streaming'; }));
+    // The server never writes to the Pi, so a dead peer (Pi rebooted, Wi-Fi drop, rpicam-vid
+    // restarted) can leave this socket "connected" forever. No data for 3 s = reconnect.
+    sock.setKeepAlive(true, 1000);
+    sock.setTimeout(3000, () => sock.destroy());
     sock.on('data', (d) => {
       buf = buf.length ? Buffer.concat([buf, d]) : d;
       for (;;) {
@@ -228,7 +232,7 @@ const camera = {
     sock.on('error', () => {});
     sock.on('close', () => {
       this.sock = null;
-      if (this.clients.size) { this.status = 'waiting for Pi'; setTimeout(() => this.clients.size && this.connect(), 1500); }
+      if (this.clients.size) { this.status = 'waiting for Pi'; setTimeout(() => this.clients.size && this.connect(), 1000); }
       else this.status = 'idle';
     });
   },
