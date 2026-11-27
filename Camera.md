@@ -103,6 +103,8 @@ node scripts/pi-preview.mjs <PI_HOST>      # then open http://localhost:8091
 - Audio links (`web/js/camera/view.js`): loudness → streaks/blocks/noise/slices/ghost opacity; note onsets (spectral flux) → burst + new random seed; brightness → RGB split + slice shift; pitch → slice height (inverse) + ghost offset.
 - Filter cost measured in Node: 640×480 → glitch 6.5 ms, slice 0.6 ms, ghost 4.5 ms (all three ≈ 12 ms, OK for 30 fps).
 - Tested end to end with a fake Pi (a TCP server replaying a JPEG): frames decode, filters apply, onsets register.
+- **● Rec** (`web/js/camera/recorder.js`): MediaRecorder on the processed canvas (native processing width, 30 fps, 8 Mb/s; MP4/H.264 in Chrome, else WebM) plus a separate WAV of the raw Bela samples (32-bit float mono). Both start together. Headless Chrome test: 3 s at 640×480 → 181 KB MP4. The video lags the audio by the camera latency (not measured yet), so you may need to slide the audio a little to line them up.
+- First live recording (2026-11-24, Firefox → WebM, real Pi at 820×616): 7 min 36.57 s video vs 7 min 36.61 s WAV (0.04 s apart). Converting to 30 fps CFR duplicated 5 227 of 13 697 frames, i.e. only ~18.5 unique fps reached the recording. Bottleneck not found yet. Firefox records WebM only; convert with the ffmpeg command in `CLAUDE.md` (Gotchas).
 
 ## Notes / open items
 - Purple/pink cast confirmed: it's the NoIR camera. Options if needed: a grayscale filter (hides the cast), a fixed white balance (`--awb` or `--awbgains`), or lean into it for effects.

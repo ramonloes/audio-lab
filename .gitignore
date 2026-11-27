@@ -7,3 +7,6 @@ notes/
 
 # local machine settings (Pi address etc.)
 config.local.json
+
+# Claude Code per-machine settings
+.claude/settings.local.json

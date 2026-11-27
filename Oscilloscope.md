@@ -116,6 +116,8 @@ Bigger N gives finer frequency detail but blurs fast changes. Low notes need big
 Updated architecture: `Bela (render.cpp) ──WebSocket──► Browser ◄──HTTP──► Local server ──► claude -p (Claude Code)`
 
 ## Technical design
+> **Original plan (2026-11-18).** Where it differs from the code, the code and the later sections (Status, Findings) are right. Differences: there is no Demo source (removed by request), Bela uses `WSServer` (not `Gui`), pitch is McLeod/NSDF (not YIN), the spectrogram hop is 512, there is no `state.js`, and the chat/notes go through `/api/chat` only. For the current file map see `CLAUDE.md`.
+
 ### Components
 ```
 ┌────────── Bela ──────────┐   WebSocket    ┌──────── Browser ────────┐   HTTP    ┌── Local server (Node) ──┐
@@ -247,7 +249,7 @@ Env overrides: `PORT`, `SCOPE_MODEL` (default `sonnet`), `SCOPE_EFFORT` (default
 ## Visuals (Branch)
 - **✦ Visuals** in the top bar adds a Visuals panel above the other views; it doesn't hide them.
 - Migrated from `visual_art_test/docs/pluck-scope.html`: the Branch pattern only (seeded root/lightning trees + "Web" tendrils between nearby notes), plus the note engine that drives it.
-- Params: Sensitivity, Max Cells, Fade, Chaos, Multiplier, Fade Burst, Web. Saved in localStorage.
+- Params: Sensitivity, Max Trees (was "Max Cells"), Fade, Chaos, Multiplier, Fade Burst, Web, plus the Follow signal group (Growth, Pitch trigger, Timbre trigger, Height ← brightness, Size ← brightness). Saved in localStorage.
 - Input: the Bela stream instead of the mic. Onsets come from an RMS rise over an adaptive noise floor; pitch from our McLeod detector (the original used O(n²) autocorrelation).
 - Pitch→x range widened from E1–G4 (bass) to C1–C6 (Mavis).
 - Finding: a held Mavis note gave only 4 amplitude onsets in 8 s (live RMS 0.27–0.34), and Fade Burst culled ~6.7 trees/s, so the screen stayed nearly empty.
@@ -257,8 +259,9 @@ Env overrides: `PORT`, `SCOPE_MODEL` (default `sonnet`), `SCOPE_EFFORT` (default
 - Left out on purpose: kaleidoscope, feedback warp, particles, birth/death rings, the other patterns, demo riff.
 - Code: `web/js/visuals/branch.js`.
 
-## Camera (Raspberry Pi) — in progress
-- Setup and verification commands: [Camera.md](Camera.md).
+## Camera (Raspberry Pi)
+- Implemented as the **◉ Camera** panel (relay in `server/server.js`, code in `web/js/camera/`). Verified with a fake Pi stream, then used live with the real Pi on 2026-11-24 (see Camera.md).
+- Setup, verification commands and the audio→filter mapping: [Camera.md](Camera.md).
 - Plan: the Pi only captures (`rpicam-vid` MJPEG over TCP). The Node server splits JPEG frames and relays them (same origin, so canvas filters can read pixels). Filters run in the browser and are driven by the audio features. Filters come from `img_edit_visuals` (Data Glitch, Slice Shift, Ghost Smear).
 - Test 2026-11-20: `rpicam-vid -t 0 -n --codec mjpeg --width 640 --height 480 --framerate 30 --listen -o tcp://0.0.0.0:8888`
   - 30.1 fps steady, frame gap median 33 ms / p95 36 ms / max 42 ms, ~10 KB/frame, 0.26 MB/s, first frame after 0.9 s.
@@ -277,3 +280,16 @@ Env overrides: `PORT`, `SCOPE_MODEL` (default `sonnet`), `SCOPE_EFFORT` (default
 ## Open questions
 - Trigger with heavy resonance or noise: is the 5% hysteresis enough?
 - Mavis headphone out level vs Bela input at 0 dB gain: check headroom with the volume at max.
+
+## Hum filter (2026-11-24)
+- Problem: mains hum at 60 Hz + harmonics, 180 Hz the loudest. The source can't be fixed in this setup (cause not verified; likely a ground loop).
+- v1 `web/js/dsp/hum.js`: 20 RBJ biquad notches at 60·k Hz (k = 1..20), constant 2 Hz bandwidth (Q = f/2), float64. Applied in the browser before the ring buffer; the Bela still streams raw. Toggle **Hum ✕** in the top bar (persisted, off by default). Rec saves raw audio.
+- Node test, 44.1 kHz sine, steady state: hum lines 60…1200 Hz −123 dB; 59.95 Hz (mains drift) −26 dB; 61.7 Hz −1.3 dB; 65.4 −0.2; 116.5 −0.3; 185 −0.2; 110/220/440/880/1260 0.0 dB. CPU: 1.8 ms per second of audio.
+- Settling: ~2 Hz notch → ~0.16 s time constant, so the hum fades out over ~0.5 s after switching on.
+- Real capture (6 s raw from the Bela, nothing played, 0.34 Hz bins): every peak is an exact 60·k Hz line (180 Hz −18.7 dB loudest, 60 Hz −19.5). Lines stay ~15 dB above the floor up to 12 kHz (buzzy hum), so the 1.2 kHz limit left 1260, 1320 … audible. Raw RMS −14.5 dBFS.
+- v2: notches up to 12 kHz (200 stages), width max(2 Hz, 0.1 %·f) to cover mains drift (±0.02 Hz × k). On the capture: lines −30 dB up to 12 kHz, RMS −14.5 → −26.2 dBFS. CPU 25 ms per second of audio. Tones: 110–4186 Hz ≤ −0.1 dB; 6003 Hz −2.5 dB (3 Hz from a line).
+- Residual after filtering is not 60·k: pairs near 490/497, 610/616, 730/736, 850/857 Hz (120 Hz spacing, offset ~+10/+16 Hz), drifting a few Hz between captures. It's the idle **Roland TD-08** output (the instrument connected then), not mains. It drifts, so notches can't remove it → noise gate below.
+
+## Noise gate (2026-11-24)
+- Top-bar **Gate**: click while idle → 1 s of the (hum-filtered) signal, 95th percentile of 23 ms RMS blocks + 4 dB. Persisted (`gateDb`). Used by Visuals (no onsets/sprouts below it) and Camera (loudness mapped gate…−6 dBFS, onsets ignored below it). Scope views and Rec unaffected.
+- Real TD-08 idle captures: learned −20.9 / −21.3 dB; 0 of 215 idle 23 ms blocks pass the gate.
