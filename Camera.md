@@ -99,7 +99,7 @@ node scripts/pi-preview.mjs <PI_HOST>      # then open http://localhost:8091
   { "piHost": "<PI_HOST>", "piPort": 8888 }
   ```
   `PI_HOST` / `PI_PORT` environment variables override it.
-- In the GUI, **◉ Camera** adds the panel. Frames are decoded and resized in the browser (`createImageBitmap`), filtered (`web/js/camera/filters.js`, ported unchanged from `img_edit_visuals`), then shown.
+- In the GUI, **◉ Camera** adds the panel. Frames are decoded and resized in the browser (`createImageBitmap`), filtered (`web/js/camera/filters.js`, ported unchanged from `filter_experiments/`), then shown.
 - Audio links (`web/js/camera/view.js`): loudness → streaks/blocks/noise/slices/ghost opacity; note onsets (spectral flux) → burst + new random seed; brightness → RGB split + slice shift; pitch → slice height (inverse) + ghost offset.
 - Filter cost measured in Node: 640×480 → glitch 6.5 ms, slice 0.6 ms, ghost 4.5 ms (all three ≈ 12 ms, OK for 30 fps).
 - Tested end to end with a fake Pi (a TCP server replaying a JPEG): frames decode, filters apply, onsets register.

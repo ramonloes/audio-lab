@@ -1,4 +1,4 @@
-// Pixel filters ported from img_edit_visuals/index.html (Data Glitch, Slice Shift, Ghost Smear).
+// Pixel filters ported from filter_experiments/index.html (Data Glitch, Slice Shift, Ghost Smear).
 // Algorithms unchanged; only turned into an ES module. Each filter:
 //   (img {width, height, data}, p {param: 0..1}, R = seeded random) -> Uint8ClampedArray
 
