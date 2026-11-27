@@ -1,0 +1,7 @@
+# Reference and test images stay local (they may be personal photos)
+*.jpg
+*.jpeg
+*.png
+*.JPG
+*.JPEG
+*.PNG

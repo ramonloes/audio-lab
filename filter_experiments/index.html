@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Glitch Filters</title>
+<style>
+  :root {
+    --bg: #0e0e12; --panel: #16161c; --panel2: #1f1f27; --line: #2a2a33; --text: #e8e8ee;
+    --muted: #8a8a98; --accent: #7cf0d0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 13px/1.4 system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: grid; grid-template-columns: 360px 1fr; height: 100vh; overflow: hidden;
+  }
+  button { font: inherit; }
+
+  /* ---------- sidebar shell ---------- */
+  aside {
+    background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .top { padding: 18px 18px 14px; display: grid; gap: 14px; }
+  h1 { font-size: 15px; margin: 0; letter-spacing: .04em; }
+  h1 span { color: var(--accent); }
+
+  .drop {
+    display: flex; align-items: center; gap: 10px; border: 1px dashed var(--line); border-radius: 10px;
+    padding: 10px 12px; color: var(--muted); cursor: pointer; transition: border-color .15s, color .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); }
+  .drop input { display: none; }
+  .drop img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; flex: none; }
+  .drop img[hidden] { display: none; }
+  .drop .txt { min-width: 0; }
+  .drop b { display: block; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drop small { font-size: 11px; }
+
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--bg); border-radius: 10px; padding: 3px; }
+  .tabs button {
+    background: transparent; border: 0; color: var(--muted); padding: 7px 4px; border-radius: 8px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.active { background: var(--panel2); color: var(--text); box-shadow: 0 1px 0 #ffffff0a inset; }
+  .badge {
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; font-weight: 700;
+    background: var(--accent); color: #0e0e12; display: inline-grid; place-items: center;
+  }
+  .badge:empty { min-width: 6px; width: 6px; height: 6px; padding: 0; }
+  .badge[hidden] { display: none; }
+
+  .scroll { flex: 1; overflow-y: auto; padding: 4px 18px 18px; min-height: 0; }
+  .pane { display: grid; gap: 12px; align-content: start; }
+  .pane[hidden] { display: none; }
+  .hint { color: var(--muted); font-size: 12px; margin: 0; }
+
+  .actions {
+    display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 14px 18px;
+    border-top: 1px solid var(--line); background: var(--panel);
+  }
+  .actions button {
+    padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent;
+    color: var(--text); cursor: pointer;
+  }
+  .actions button:hover:not(:disabled) { border-color: var(--muted); }
+  .actions button.primary { background: var(--accent); color: #0e0e12; border-color: var(--accent); font-weight: 600; }
+  .actions button:disabled { opacity: .4; cursor: default; }
+
+  /* ---------- groups ---------- */
+  .group { border: 1px solid var(--line); border-radius: 12px; background: #ffffff03; }
+  .ghead {
+    display: flex; justify-content: space-between; align-items: center; padding: 9px 12px;
+    font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
+    border-bottom: 1px solid var(--line);
+  }
+  .gbody { padding: 12px; display: grid; gap: 12px; }
+  .link {
+    background: none; border: 0; color: var(--muted); font-size: 11px; cursor: pointer; padding: 0;
+    text-transform: none; letter-spacing: 0;
+  }
+  .link:hover { color: var(--accent); }
+  .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .field { display: grid; gap: 6px; }
+  .field > span { font-size: 12px; color: #c9c9d4; }
+
+  /* ---------- filter cards ---------- */
+  .filters { display: grid; gap: 8px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; transition: border-color .15s; }
+  .card:hover { border-color: #3a3a46; }
+  .card.on { border-color: var(--accent); background: #7cf0d00a; }
+  .head {
+    display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center;
+    padding: 6px 10px 6px 6px; cursor: pointer; user-select: none;
+  }
+  .head img { width: 52px; height: 38px; object-fit: cover; border-radius: 7px; display: block; }
+  .head b { display: block; font-size: 13px; font-weight: 600; }
+  .head span { color: var(--muted); font-size: 12px; }
+  .toggle {
+    width: 34px; height: 20px; border-radius: 10px; background: var(--line); position: relative; flex: none;
+    transition: background .15s;
+  }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--muted); transition: transform .15s, background .15s;
+  }
+  .card.on .toggle { background: var(--accent); }
+  .card.on .toggle::after { transform: translateX(14px); background: #0e0e12; }
+  .params { display: none; padding: 6px 12px 12px; gap: 12px; border-top: 1px solid var(--line); }
+  .card.on .params { display: grid; }
+  .tools { display: flex; gap: 6px; justify-content: flex-end; }
+  .tools button {
+    background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 6px;
+    padding: 3px 9px; font-size: 12px; cursor: pointer;
+  }
+  .tools button:hover:not(:disabled) { color: var(--text); }
+  .tools button:disabled { opacity: .35; cursor: default; }
+  .order {
+    font-size: 10px; color: #0e0e12; background: var(--accent); border-radius: 4px; padding: 0 5px;
+    margin-left: 6px; font-weight: 700; vertical-align: 1px;
+  }
+
+  /* ---------- controls ---------- */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border-radius: 9px; padding: 3px; }
+  .seg.three { grid-template-columns: repeat(3, 1fr); }
+  .seg button { background: transparent; color: var(--muted); border: 0; padding: 7px; border-radius: 7px; cursor: pointer; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #0e0e12; font-weight: 600; }
+
+  label.row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 12px; color: #c9c9d4; }
+  label.row output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  label.row input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .sw {
+    width: 24px; height: 24px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; position: relative;
+    box-shadow: 0 0 0 1px #ffffff1a inset; transition: transform .1s;
+  }
+  .sw:hover { transform: scale(1.1); }
+  .sw.sel { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+  .sw.custom { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); overflow: hidden; }
+  .sw.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+  /* ---------- stage ---------- */
+  main { display: grid; place-items: center; padding: 24px; overflow: auto; position: relative; min-height: 0; }
+  canvas { max-width: 100%; max-height: calc(100vh - 110px); border-radius: 6px; box-shadow: 0 10px 40px #0008; }
+  .empty { color: var(--muted); text-align: center; display: grid; gap: 6px; }
+  .empty[hidden] { display: none; }
+  .empty b { color: var(--text); font-size: 15px; font-weight: 500; }
+  .chip {
+    position: absolute; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 10px; background: var(--panel); user-select: none;
+  }
+  .chip[hidden] { display: none; }
+  .compare { top: 16px; right: 16px; cursor: pointer; }
+  .compare:hover, .compare:active { color: var(--text); border-color: var(--muted); }
+  .info { bottom: 16px; left: 50%; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<aside>
+  <div class="top">
+    <h1>Glitch <span>Filters</span></h1>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*" />
+      <img id="thumb" alt="" hidden />
+      <div class="txt"><b id="dropText">Add a photo</b><small>Click or drop an image</small></div>
+    </label>
+    <nav class="tabs" id="tabs">
+      <button data-tab="filters" class="active">Filters <span class="badge" id="badge-filters" hidden></span></button>
+      <button data-tab="color">Color <span class="badge" id="badge-color" hidden></span></button>
+      <button data-tab="story">Story <span class="badge" id="badge-story" hidden></span></button>
+    </nav>
+  </div>
+
+  <div class="scroll">
+    <!-- FILTERS -->
+    <div class="pane" data-pane="filters">
+      <p class="hint">Click a card to turn it on. Active filters run in the numbered order.</p>
+      <div class="filters" id="filters"></div>
+    </div>
+
+    <!-- COLOR -->
+    <div class="pane" data-pane="color" hidden>
+      <div class="group">
+        <div class="ghead">Photo color <button class="link" id="gradeReset">Reset</button></div>
+        <div class="gbody">
+          <div class="field">
+            <span>Tone</span>
+            <div class="seg" id="scale">
+              <button data-scale="color" aria-pressed="true">Color</button>
+              <button data-scale="gray" aria-pressed="false">Gray</button>
+            </div>
+          </div>
+          <div class="gbody" id="grade" style="padding: 0"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STORY -->
+    <div class="pane" data-pane="story" hidden>
+      <div class="seg" id="format">
+        <button data-format="original" aria-pressed="true">Original</button>
+        <button data-format="story" aria-pressed="false">Story 9:16</button>
+      </div>
+      <p class="hint" id="storyHint">Switch to Story 9:16 to frame the photo vertically for Instagram (1080×1920), without cropping it.</p>
+
+      <div class="pane" id="storyOpts" hidden>
+        <div class="group">
+          <div class="ghead">Framing <button class="link" id="frameReset">Reset</button></div>
+          <div class="gbody">
+            <label class="row">Zoom <output>0</output>
+              <input type="range" min="0" max="200" value="0" id="zoom" />
+            </label>
+            <p class="hint" style="margin-top: -6px">0 whole photo · 100 fills the frame · 200 = 2×</p>
+            <label class="row">Focus X <output>50</output>
+              <input type="range" min="0" max="100" value="50" id="fx" />
+            </label>
+            <label class="row">Focus Y <output>50</output>
+              <input type="range" min="0" max="100" value="50" id="fy" />
+            </label>
+            <p class="hint">Tip: click the photo to set the zoom center.</p>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="ghead">Background fill <button class="link" id="bgReset">Reset</button></div>
+          <div class="gbody">
+            <div class="field">
+              <span>Style</span>
+              <div class="seg three" id="fill">
+                <button data-fill="blur" aria-pressed="true">Blur</button>
+                <button data-fill="smear" aria-pressed="false">Smear</button>
+                <button data-fill="mirror" aria-pressed="false">Mirror</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Tone</span>
+              <div class="seg" id="bgTone">
+                <button data-tone="color" aria-pressed="true">Color</button>
+                <button data-tone="gray" aria-pressed="false">Gray</button>
+              </div>
+            </div>
+            <div class="gbody" id="bgOpts" style="padding: 0"></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="ghead">Background color <button class="link" id="bgGradeReset">Reset</button></div>
+          <div class="gbody" id="bgGrade"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="shuffle" disabled title="New random seed for glitches and smear">Reshuffle</button>
+    <button id="download" class="primary" disabled>Download PNG</button>
+  </div>
+</aside>
+
+<main id="stage">
+  <div class="empty" id="empty"><b>Upload a photo to start</b>Click the box on the left, or drop an image anywhere</div>
+  <canvas id="out" hidden></canvas>
+  <div class="chip compare" id="compare" hidden>Hold to see original</div>
+  <div class="chip info" id="info" hidden></div>
+</main>
+
+
+<script>
+const MAX_SIDE = 1600;
+const $ = (id) => document.getElementById(id);
+const out = $('out'), octx = out.getContext('2d');
+
+// ---------- helpers ----------
+function rng(seed) { // mulberry32
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+// ---------- filters ----------
+// Each filter: (img {width,height,data}, p {param: 0..1}, R) -> Uint8ClampedArray
+
+function glitch(img, p, R) {
+  const { width: W, height: H, data: s } = img;
+  const d = new Uint8ClampedArray(s);
+  const idx = (x, y) => (y * W + x) * 4;
+
+  // moody darken
+  if (p.darken > 0) for (let i = 0; i < d.length; i += 4) {
+    for (let c = 0; c < 3; c++) d[i + c] = clamp((s[i + c] - 128) * (1 + 0.3 * p.darken) + 128 - 25 * p.darken, 0, 255) * (1 - 0.25 * p.darken);
+  }
+  const base = new Uint8ClampedArray(d);
+
+  // streaks pulled left from an anchor column
+  if (p.streaks > 0) {
+    let y = 0;
+    while (y < H) {
+      const bh = 1 + Math.floor(R() * Math.max(2, H / 90));
+      if (R() < p.streaks) {
+        const anchor = Math.floor(W * (0.3 + R() * 0.4));
+        const len = Math.max(1, Math.floor(R() * W * (0.05 + 0.6 * p.length)));
+        const tint = [R() * 120 - 40, R() * 120 - 40, R() * 120 - 40];
+        for (let yy = y; yy < Math.min(H, y + bh); yy++) {
+          for (let x = anchor; x > Math.max(0, anchor - len); x--) {
+            const t = (anchor - x) / len;
+            const sx = clamp(anchor - Math.floor((anchor - x) * 0.08), 0, W - 1);
+            const si = idx(sx, yy), di = idx(x, yy);
+            const noise = (R() - 0.5) * 120 * p.noise;
+            const fade = t > 0.85 ? (1 - t) / 0.15 : 1;
+            for (let c = 0; c < 3; c++) {
+              const v = base[si + c] + tint[c] * p.noise + noise;
+              d[di + c] = d[di + c] * (1 - fade) + v * fade;
+            }
+          }
+        }
+      }
+      y += bh;
+    }
+  }
+
+  // displaced blocks
+  const blocks = Math.floor(40 * p.blocks);
+  for (let b = 0; b < blocks; b++) {
+    const bw = Math.floor(W * (0.02 + R() * 0.12)), bh = Math.max(1, Math.floor(H * (0.005 + R() * 0.03)));
+    const sx = Math.floor(R() * (W - bw)), sy = Math.floor(R() * (H - bh));
+    const dx = clamp(sx + Math.floor((R() - 0.5) * W * 0.3), 0, W - bw);
+    for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+      const si = idx(sx + xx, sy + yy), di = idx(dx + xx, sy + yy);
+      for (let c = 0; c < 3; c++) d[di + c] = Math.min(255, base[si + c] * 1.3);
+    }
+  }
+
+  // RGB split
+  const shift = Math.round(W * 0.012 * p.rgb);
+  if (shift > 0) {
+    const tmp = new Uint8ClampedArray(d);
+    for (let yy = 0; yy < H; yy++) for (let x = 0; x < W; x++) {
+      const i = idx(x, yy);
+      d[i] = tmp[idx(clamp(x + shift, 0, W - 1), yy)];
+      d[i + 2] = tmp[idx(clamp(x - shift, 0, W - 1), yy) + 2];
+    }
+  }
+
+  // LED / scanline grid
+  if (p.scanlines > 0) {
+    const cell = Math.max(2, Math.round(Math.min(W, H) / 260));
+    for (let yy = 0; yy < H; yy++) for (let x = 0; x < W; x++) {
+      const i = idx(x, yy);
+      const m = (yy % cell === 0 ? 0.6 : 1) * (x % cell === 0 ? 0.8 : 1);
+      const f = 1 - (1 - m) * p.scanlines;
+      d[i] *= f; d[i + 1] *= f; d[i + 2] *= f;
+    }
+  }
+  return d;
+}
+
+function slice(img, p, R) {
+  const { width: W, height: H, data: s } = img;
+  const d = new Uint8ClampedArray(s.length);
+  const maxShift = W * 0.25 * p.shift;
+  let y = 0;
+  while (y < H) {
+    const bh = Math.max(1, Math.floor(H * (0.004 + 0.08 * p.size) * (0.4 + R())));
+    const active = R() < p.amount;
+    const dx = active ? Math.round((R() - 0.5) * 2 * maxShift) : 0;
+    const dy = active && R() < p.repeat ? Math.round((R() - 0.5) * H * 0.1) : 0;
+    for (let yy = y; yy < Math.min(H, y + bh); yy++) {
+      const sy = clamp(yy + dy, 0, H - 1);
+      for (let x = 0; x < W; x++) {
+        const sx = clamp(x - dx, 0, W - 1);
+        const si = (sy * W + sx) * 4, di = (yy * W + x) * 4;
+        d[di] = s[si]; d[di + 1] = s[si + 1]; d[di + 2] = s[si + 2]; d[di + 3] = 255;
+      }
+    }
+    y += bh;
+  }
+  return d;
+}
+
+function ghost(img, p, R) {
+  const { width: W, height: H, data: s } = img;
+  const d = new Uint8ClampedArray(s);
+  const idx = (x, y) => (y * W + x) * 4;
+
+  // blurred ghost copy offset to the right
+  const off = Math.round(W * 0.25 * p.offset);
+  const blur = Math.round(W * 0.03 * p.blur);
+  const alpha = p.opacity;
+  if (alpha > 0) for (let y = 0; y < H; y++) {
+    const pre = new Float32Array((W + 1) * 3);
+    for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) pre[(x + 1) * 3 + c] = pre[x * 3 + c] + s[idx(x, y) + c];
+    for (let x = off; x < W; x++) {
+      const gx = x - off;
+      const a = Math.max(0, gx - blur), b = Math.min(W, gx + blur + 1), n = b - a;
+      const i = idx(x, y);
+      for (let c = 0; c < 3; c++) {
+        const g = (pre[b * 3 + c] - pre[a * 3 + c]) / n, o = s[i + c];
+        const blended = Math.min(o, g) * 0.6 + g * 0.4; // darken-biased so features read on light bg
+        d[i + c] = o * (1 - alpha) + blended * alpha;
+      }
+    }
+  }
+
+  // horizontal smear streaks
+  const streaks = Math.floor(H * 0.4 * p.streaks);
+  const base = new Uint8ClampedArray(d);
+  for (let n = 0; n < streaks; n++) {
+    const y0 = Math.floor(R() * H);
+    const bh = 1 + Math.floor(R() * Math.max(2, H / 150));
+    const x0 = Math.floor(W * (0.15 + R() * 0.6));
+    const len = Math.floor(W * (0.03 + R() * 0.4 * p.length));
+    const dir = R() < 0.65 ? 1 : -1;
+    for (let yy = y0; yy < Math.min(H, y0 + bh); yy++) {
+      const si = idx(x0, yy);
+      for (let t = 0; t < len; t++) {
+        const x = x0 + dir * t;
+        if (x < 0 || x >= W) break;
+        const di = idx(x, yy);
+        const f = (1 - t / len) * 0.85;
+        for (let c = 0; c < 3; c++) d[di + c] = base[di + c] * (1 - f) + base[si + c] * f;
+      }
+    }
+  }
+  return d;
+}
+
+function chroma(img, p, R) {
+  const { width: W, height: H, data: s } = img;
+  const N = W * H;
+
+  // 1. wavy warp: smooth diagonal displacement, quantized into stair-step blocks
+  const warped = new Uint8ClampedArray(s.length);
+  const amp = W * 0.12 * p.warp;
+  const fy = (1.5 + 10 * p.waves) * Math.PI * 2 / H, fx = fy * 0.3;
+  const ph = [R(), R(), R(), R()].map((v) => v * Math.PI * 2);
+  const step = Math.max(1, Math.round((Math.min(W, H) / 90) * p.jaggy));
+  for (let y = 0; y < H; y++) {
+    const qy = y - (y % step);
+    for (let x = 0; x < W; x++) {
+      const qx = x - (x % step);
+      const dx = amp * (Math.sin(qy * fy + qx * fx + ph[0]) + 0.5 * Math.sin(qy * fy * 2.3 - qx * fx * 1.7 + ph[1]) + 0.25 * Math.sin(qy * fy * 5.1 + ph[2]));
+      const dy = amp * 0.15 * Math.sin(qx * fx * 1.3 + qy * fy * 0.5 + ph[3]);
+      const si = (clamp(Math.round(y + dy), 0, H - 1) * W + clamp(Math.round(x + dx), 0, W - 1)) * 4;
+      const di = (y * W + x) * 4;
+      warped[di] = s[si]; warped[di + 1] = s[si + 1]; warped[di + 2] = s[si + 2];
+    }
+  }
+
+  // 2. horizontal smear (box blur along rows)
+  const r = Math.round(W * 0.03 * p.smear);
+  const sm = r > 0 ? new Uint8ClampedArray(s.length) : warped;
+  if (r > 0) {
+    const pre = new Float32Array((W + 1) * 3);
+    for (let y = 0; y < H; y++) {
+      const row = y * W * 4;
+      for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) pre[(x + 1) * 3 + c] = pre[x * 3 + c] + warped[row + x * 4 + c];
+      for (let x = 0; x < W; x++) {
+        const a = Math.max(0, x - r), b = Math.min(W, x + r + 1), n = b - a;
+        for (let c = 0; c < 3; c++) sm[row + x * 4 + c] = (pre[b * 3 + c] - pre[a * 3 + c]) / n;
+      }
+    }
+  }
+
+  // 3. rainbow false colour: hue cycles with brightness  4. grain
+  const d = new Uint8ClampedArray(s.length);
+  const cycles = 0.5 + 3.5 * p.bands, phase = R(), mix = p.color, grain = 90 * p.grain;
+  for (let k = 0; k < N; k++) {
+    const i = k * 4;
+    const r0 = sm[i], g0 = sm[i + 1], b0 = sm[i + 2];
+    const L = (0.299 * r0 + 0.587 * g0 + 0.114 * b0) / 255;
+    const hue = (L * cycles + rgbHue(r0, g0, b0) * 0.35 + phase) % 1;
+    const [cr, cg, cb] = hsv2rgb(hue, 0.8, 0.3 + 0.7 * L);
+    const n = (R() - 0.5) * grain;
+    d[i] = r0 * (1 - mix) + cr * mix + n + (R() - 0.5) * grain * 0.3;
+    d[i + 1] = g0 * (1 - mix) + cg * mix + n + (R() - 0.5) * grain * 0.3;
+    d[i + 2] = b0 * (1 - mix) + cb * mix + n + (R() - 0.5) * grain * 0.3;
+    d[i + 3] = 255;
+  }
+  return d;
+}
+
+function rgbHue(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
+  if (c === 0) return 0;
+  let h = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4;
+  return (h / 6 + 1) % 1;
+}
+
+function hsv2rgb(h, s, v) {
+  const f = (n) => { const k = (n + h * 6) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); };
+  return [f(5), f(3), f(1)];
+}
+
+function toGray(d, contrast) {
+  for (let i = 0; i < d.length; i += 4) {
+    let v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    v = clamp((v - 128) * contrast + 128, 0, 255);
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+}
+
+// ---------- filter definitions (drive the UI) ----------
+const FILTERS = [
+  {
+    id: 'glitch', name: 'Data Glitch', desc: 'Streaks, RGB noise, scanlines', fn: glitch,
+    thumb: 'WhatsApp%20Image%202026-11-18%20at%2009.23.24.jpeg',
+    params: [
+      ['streaks', 'Streak amount', 60], ['length', 'Streak length', 55], ['noise', 'Color noise', 50],
+      ['blocks', 'Blocks', 40], ['rgb', 'RGB split', 30], ['scanlines', 'Scanlines', 60], ['darken', 'Darken', 40],
+    ],
+  },
+  {
+    id: 'slice', name: 'Slice Shift', desc: 'Horizontal bands offset', fn: slice,
+    thumb: 'WhatsApp%20Image%202026-11-18%20at%2009.23.34.jpeg',
+    params: [
+      ['amount', 'Slices shifted', 70], ['shift', 'Shift distance', 35], ['size', 'Slice height', 40],
+      ['repeat', 'Vertical repeat', 25],
+    ],
+  },
+  {
+    id: 'ghost', name: 'Ghost Smear', desc: 'Double exposure + motion', fn: ghost,
+    thumb: 'WhatsApp%20Image%202026-11-18%20at%2009.23.45.jpeg',
+    params: [
+      ['offset', 'Ghost offset', 40], ['opacity', 'Ghost opacity', 55], ['blur', 'Ghost blur', 40],
+      ['streaks', 'Streak amount', 40], ['length', 'Streak length', 50],
+    ],
+  },
+  {
+    id: 'chroma', name: 'Chroma Melt', desc: 'Wavy warp + rainbow false colour', fn: chroma,
+    thumb: 'colours.jpeg',
+    params: [
+      ['warp', 'Warp strength', 45], ['waves', 'Wave count', 30], ['jaggy', 'Jagged steps', 35],
+      ['smear', 'Smear', 50], ['bands', 'Colour cycles', 45], ['color', 'Rainbow mix', 85],
+      ['grain', 'Grain', 30],
+    ],
+  },
+];
+
+const state = {
+  scale: 'color', seed: 1, src: null,
+  format: 'original', fill: 'blur', zoom: 0, fx: 50, fy: 50,
+  order: FILTERS.map((f) => f.id),
+  on: { glitch: true, slice: false, ghost: false, chroma: false },
+  values: Object.fromEntries(FILTERS.map((f) => [f.id, Object.fromEntries(f.params.map(([k, , v]) => [k, v]))])),
+};
+const byId = Object.fromEntries(FILTERS.map((f) => [f.id, f]));
+
+// ---------- build filter cards ----------
+function buildCards() {
+  const wrap = $('filters');
+  wrap.innerHTML = '';
+  let step = 0;
+  state.order.forEach((id, pos) => {
+    const f = byId[id], on = state.on[id];
+    const card = document.createElement('div');
+    card.className = 'card' + (on ? ' on' : '');
+    card.innerHTML = `
+      <div class="head">
+        <img src="${f.thumb}" alt="" />
+        <div><b>${f.name}${on ? `<span class="order">${++step}</span>` : ''}</b><span>${f.desc}</span></div>
+        <div class="toggle"></div>
+      </div>
+      <div class="params">
+        ${f.params.map(([k, label]) => `
+          <label class="row">${label} <output>${state.values[id][k]}</output>
+            <input type="range" min="0" max="100" value="${state.values[id][k]}" data-k="${k}" />
+          </label>`).join('')}
+        <div class="tools">
+          <button data-act="up" ${pos === 0 ? 'disabled' : ''}>↑ Earlier</button>
+          <button data-act="down" ${pos === state.order.length - 1 ? 'disabled' : ''}>↓ Later</button>
+          <button data-act="reset">Reset</button>
+        </div>
+      </div>`;
+    card.querySelector('.head').onclick = () => { state.on[id] = !on; buildCards(); render(); updateBadges(); };
+    card.querySelectorAll('input[type=range]').forEach((inp) => {
+      inp.oninput = () => {
+        state.values[id][inp.dataset.k] = +inp.value;
+        inp.previousElementSibling.textContent = inp.value;
+        render();
+      };
+    });
+    card.querySelectorAll('[data-act]').forEach((b) => {
+      b.onclick = () => {
+        const act = b.dataset.act;
+        if (act === 'reset') f.params.forEach(([k, , v]) => (state.values[id][k] = v));
+        else {
+          const j = pos + (act === 'up' ? -1 : 1);
+          [state.order[pos], state.order[j]] = [state.order[j], state.order[pos]];
+        }
+        buildCards(); render();
+      };
+    });
+    wrap.appendChild(card);
+  });
+}
+buildCards();
+
+// ---------- render ----------
+let pending = 0;
+function render() {
+  if (!state.src) return;
+  cancelAnimationFrame(pending);
+  pending = requestAnimationFrame(() => {
+    const { width: W, height: H } = state.src;
+    let data = new Uint8ClampedArray(state.src.data);
+    state.order.forEach((id, n) => {
+      if (!state.on[id]) return;
+      const p = Object.fromEntries(Object.entries(state.values[id]).map(([k, v]) => [k, v / 100]));
+      data = byId[id].fn({ width: W, height: H, data }, p, rng(state.seed + n * 7919));
+    });
+    for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    state.filtered = data;
+    finish();
+  });
+}
+
+// gray + color grade run on the cached filter result, so grade sliders don't re-run the filters
+function finish() {
+  if (!state.filtered) return;
+  const { width: W, height: H } = state.src;
+  const data = new Uint8ClampedArray(state.filtered);
+  if (state.scale === 'gray') toGray(data, 1.12);
+  applyGrade(data, state.grade);
+  wctx.putImageData(new ImageData(data, W, H), 0, 0);
+  frame(work);
+}
+
+// ---------- color grade: RGB gains + tint (shadows → tint color → light tint) ----------
+const GRADE_DEFAULTS = { tint: '#e0103c', amt: 0, r: 100, g: 100, b: 100 };
+state.grade = { ...GRADE_DEFAULTS };
+state.bgGrade = { ...GRADE_DEFAULTS };
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+function applyGrade(d, g) {
+  const kr = g.r / 100, kg = g.g / 100, kb = g.b / 100, a = g.amt / 100;
+  if (kr === 1 && kg === 1 && kb === 1 && a === 0) return;
+  const [tr, tg, tb] = hexRgb(g.tint);
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i] * kr, gg = d[i + 1] * kg, b = d[i + 2] * kb;
+    if (a > 0) {
+      const L = clamp((0.299 * r + 0.587 * gg + 0.114 * b) / 255, 0, 1);
+      let cr, cg, cb;
+      if (L < 0.5) { const k = L * 2; cr = tr * k; cg = tg * k; cb = tb * k; }
+      else { const k = (L - 0.5) * 2 * 0.7; cr = tr + (255 - tr) * k; cg = tg + (255 - tg) * k; cb = tb + (255 - tb) * k; }
+      r += (cr - r) * a; gg += (cg - gg) * a; b += (cb - b) * a;
+    }
+    d[i] = r; d[i + 1] = gg; d[i + 2] = b;
+  }
+}
+
+const SWATCHES = ['#e0103c', '#ff3d9a', '#ff7a1a', '#ffd21a', '#2bd96b', '#18c8f0', '#2a5bff', '#8a3dff'];
+function buildGrade(el, g, onChange) {
+  const custom = !SWATCHES.includes(g.tint);
+  const channels = [['r', 'Red', '#ff5a5a'], ['g', 'Green', '#3ddc6a'], ['b', 'Blue', '#5a86ff']];
+  el.innerHTML = `
+    <div class="field">
+      <span>Tint</span>
+      <div class="swatches">
+        ${SWATCHES.map((c) => `<button class="sw${g.tint === c ? ' sel' : ''}" style="background:${c}" data-c="${c}" title="${c}"></button>`).join('')}
+        <label class="sw custom${custom ? ' sel' : ''}" title="Custom color"${custom ? ` style="background:${g.tint}"` : ''}>
+          <input type="color" value="${g.tint}" />
+        </label>
+      </div>
+    </div>
+    <label class="row">Tint strength <output>${g.amt}</output>
+      <input type="range" min="0" max="100" value="${g.amt}" data-k="amt" />
+    </label>
+    <div class="sub">RGB channels · 100 = unchanged</div>
+    ${channels.map(([k, label, c]) => `
+      <label class="row">${label} <output>${g[k]}</output>
+        <input type="range" min="0" max="200" value="${g[k]}" data-k="${k}" style="accent-color:${c}" />
+      </label>`).join('')}`;
+  const amt = el.querySelector('[data-k="amt"]');
+  // choosing a color with strength at 0 would do nothing, so switch the tint on
+  const pick = (c) => {
+    g.tint = c;
+    if (g.amt === 0) { g.amt = 80; amt.value = 80; amt.previousElementSibling.textContent = 80; }
+    el.querySelectorAll('.sw').forEach((s) => s.classList.toggle('sel', s.dataset.c === c));
+    const cs = el.querySelector('.sw.custom');
+    const isCustom = !SWATCHES.includes(c);
+    cs.classList.toggle('sel', isCustom);
+    cs.style.background = isCustom ? c : '';
+    onChange();
+  };
+  el.querySelectorAll('button.sw').forEach((b) => (b.onclick = () => pick(b.dataset.c)));
+  el.querySelector('input[type=color]').oninput = (e) => pick(e.target.value);
+  el.querySelectorAll('input[type=range]').forEach((inp) => {
+    inp.oninput = () => { g[inp.dataset.k] = +inp.value; inp.previousElementSibling.textContent = inp.value; onChange(); };
+  });
+}
+const gradeActive = (g) => g.amt > 0 || g.r !== 100 || g.g !== 100 || g.b !== 100;
+
+// ---------- output format (original / 9:16 story) ----------
+const work = document.createElement('canvas'), wctx = work.getContext('2d');
+const orig = document.createElement('canvas'), ogctx = orig.getContext('2d');
+const STORY_W = 1080, STORY_H = 1920;
+
+function frame(c) {
+  const W = c.width, H = c.height;
+  if (state.format === 'original') {
+    out.width = W; out.height = H; octx.drawImage(c, 0, 0);
+    $('info').textContent = `${W} × ${H} · original`; return;
+  }
+  out.width = STORY_W; out.height = STORY_H;
+  $('info').textContent = `${STORY_W} × ${STORY_H} · Instagram story`;
+  octx.imageSmoothingQuality = 'high';
+  const fit = Math.min(STORY_W / W, STORY_H / H), cover = Math.max(STORY_W / W, STORY_H / H);
+  const z = state.zoom;
+  const s = z <= 100 ? fit + (cover - fit) * z / 100 : cover * (1 + (z - 100) / 100);
+  const dw = W * s, dh = H * s;
+  // put the focus point at the frame center, but never pull the photo's edge inside the frame
+  const place = (frameLen, len, focus) =>
+    len > frameLen ? clamp(frameLen / 2 - focus * len, frameLen - len, 0) : (frameLen - len) / 2;
+  const dx = place(STORY_W, dw, state.fx / 100), dy = place(STORY_H, dh, state.fy / 100);
+  lastPlace = { dx, dy, dw, dh };
+
+  // ---- background layer, built on its own canvas so its knobs never touch the photo ----
+  const bg = document.createElement('canvas'); bg.width = STORY_W; bg.height = STORY_H;
+  const bx = bg.getContext('2d'); bx.imageSmoothingQuality = 'high';
+  // base: cover-crop of the photo (shows through wherever smear/mirror don't reach)
+  const cw = Math.min(W, H * 9 / 16), ch = cw * 16 / 9;
+  bx.drawImage(c, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, STORY_W, STORY_H);
+
+  if (dy > 0 && state.fill === 'smear') {
+    // glitchy vertical streaks: edge rows stretched outwards in jittered bands
+    const R = rng(state.seed + 99);
+    const band = (toward, from, to) => { // fill [from,to) using rows near the image edge
+      let y = from;
+      while (y < to) {
+        const bh = Math.min(to - y, 30 + R() * 220);
+        const row = Math.floor(R() * H * 0.06);
+        const srcY = toward === 'top' ? row : H - 1 - row;
+        const jx = (R() - 0.5) * dw * 0.04;
+        bx.drawImage(c, 0, srcY, W, 1, dx + jx, y, dw, bh);
+        y += bh;
+      }
+    };
+    band('top', 0, dy + 1);
+    band('bottom', dy + dh - 1, STORY_H);
+  } else if (dy > 0 && state.fill === 'mirror') {
+    bx.save(); bx.translate(0, dy); bx.scale(1, -1); bx.drawImage(c, dx, 0, dw, dh); bx.restore();
+    bx.save(); bx.translate(0, dy + 2 * dh); bx.scale(1, -1); bx.drawImage(c, dx, 0, dw, dh); bx.restore();
+  }
+  adjustBackground(bg, bx);
+  octx.drawImage(bg, 0, 0);
+
+  // ---- the photo on top ----
+  const sh = state.bg.shadow / 100;
+  if (sh > 0) { octx.shadowColor = `rgba(0,0,0,${0.85 * sh})`; octx.shadowBlur = 80 * sh; }
+  octx.drawImage(c, dx, dy, dw, dh);
+  octx.shadowColor = 'transparent'; octx.shadowBlur = 0;
+}
+
+// background knobs: blur, tone, saturation, contrast, brightness, grain
+const BG_PARAMS = [
+  ['blur', 'Blur', 0, 100], ['sat', 'Saturation', 0, 200], ['contrast', 'Contrast', 0, 200],
+  ['bright', 'Brightness', 0, 150], ['grain', 'Grain', 0, 100], ['shadow', 'Photo shadow', 0, 100],
+];
+const BG_DEFAULTS = {
+  blur: { blur: 70, sat: 100, contrast: 100, bright: 70, grain: 0, shadow: 60 },
+  smear: { blur: 0, sat: 100, contrast: 100, bright: 85, grain: 0, shadow: 0 },
+  mirror: { blur: 10, sat: 100, contrast: 100, bright: 65, grain: 0, shadow: 30 },
+};
+state.bg = { tone: 'color', ...BG_DEFAULTS.blur };
+
+function adjustBackground(bg, bx) {
+  const p = state.bg;
+  // blur: downscale then upscale the whole layer (cheap and works in every browser)
+  const b = p.blur / 100;
+  if (b > 0) {
+    const tw = Math.max(9, Math.round(STORY_W / (1 + 119 * b * b))), th = Math.round(tw * 16 / 9);
+    const t = document.createElement('canvas'); t.width = tw; t.height = th;
+    const tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high';
+    tx.drawImage(bg, 0, 0, tw, th);
+    bx.clearRect(0, 0, STORY_W, STORY_H); bx.drawImage(t, 0, 0, STORY_W, STORY_H);
+  }
+  const sat = p.tone === 'gray' ? 0 : p.sat / 100, con = p.contrast / 100, bri = p.bright / 100, gr = 80 * p.grain / 100;
+  const g = state.bgGrade;
+  const graded = g.amt > 0 || g.r !== 100 || g.g !== 100 || g.b !== 100;
+  if (sat === 1 && con === 1 && bri === 1 && gr === 0 && !graded) return;
+  const img = bx.getImageData(0, 0, STORY_W, STORY_H), d = img.data;
+  applyGrade(d, g);
+  const R = rng(state.seed + 7);
+  for (let i = 0; i < d.length; i += 4) {
+    const L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const n = gr ? (R() - 0.5) * gr : 0;
+    for (let k = 0; k < 3; k++) {
+      const v = L + (d[i + k] - L) * sat;
+      d[i + k] = ((v - 128) * con + 128) * bri + n;
+    }
+  }
+  bx.putImageData(img, 0, 0);
+}
+
+function buildBgControls() {
+  $('bgOpts').innerHTML = BG_PARAMS.map(([k, label, min, max]) => `
+    <label class="row">${label} <output>${state.bg[k]}</output>
+      <input type="range" min="${min}" max="${max}" value="${state.bg[k]}" data-bg="${k}" />
+    </label>`).join('');
+  $('bgOpts').querySelectorAll('input').forEach((inp) => {
+    inp.oninput = () => { state.bg[inp.dataset.bg] = +inp.value; inp.previousElementSibling.textContent = inp.value; reframe(); };
+  });
+}
+function resetBg() {
+  Object.assign(state.bg, BG_DEFAULTS[state.fill]);
+  buildBgControls();
+}
+const reframe = () => state.src && frame(work);
+
+function segToggle(el, attr, key, after) {
+  el.addEventListener('click', (e) => {
+    const btn = e.target.closest(`[data-${attr}]`);
+    if (!btn) return;
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === btn));
+    state[key] = btn.dataset[attr];
+    if (after) after();
+    reframe();
+  });
+}
+const setSeg = (el, attr, value) =>
+  el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset[attr] === value));
+
+segToggle($('format'), 'format', 'format', () => {
+  const story = state.format === 'story';
+  $('storyOpts').hidden = !story; $('storyHint').hidden = story;
+  out.style.cursor = story ? 'crosshair' : '';
+  updateBadges();
+});
+segToggle($('fill'), 'fill', 'fill', resetBg); // each fill starts from its own sensible background defaults
+segToggle($('bgTone'), 'tone', 'bgTone', () => (state.bg.tone = state.bgTone));
+$('bgReset').onclick = () => { resetBg(); state.bg.tone = 'color'; setSeg($('bgTone'), 'tone', 'color'); reframe(); };
+$('frameReset').onclick = () => { setSlider('zoom', 0); setSlider('fx', 50); setSlider('fy', 50); reframe(); };
+$('gradeReset').onclick = () => {
+  Object.assign(state.grade, GRADE_DEFAULTS); state.scale = 'color'; setSeg($('scale'), 'scale', 'color');
+  buildGrade($('grade'), state.grade, onPhotoGrade); finish(); updateBadges();
+};
+$('bgGradeReset').onclick = () => { Object.assign(state.bgGrade, GRADE_DEFAULTS); buildGrade($('bgGrade'), state.bgGrade, reframe); reframe(); };
+buildBgControls();
+const onPhotoGrade = () => { finish(); updateBadges(); };
+buildGrade($('grade'), state.grade, onPhotoGrade);
+buildGrade($('bgGrade'), state.bgGrade, reframe);
+
+// ---------- tabs + badges ----------
+$('tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-tab]');
+  if (!btn) return;
+  $('tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== btn.dataset.tab));
+});
+function updateBadges() {
+  const n = state.order.filter((id) => state.on[id]).length;
+  $('badge-filters').hidden = n === 0; $('badge-filters').textContent = n || '';
+  $('badge-color').hidden = !(state.scale === 'gray' || gradeActive(state.grade));
+  $('badge-story').hidden = state.format !== 'story';
+}
+updateBadges();
+let lastPlace = null;
+const setSlider = (k, v) => { state[k] = v; $(k).value = v; $(k).previousElementSibling.textContent = v; };
+['zoom', 'fx', 'fy'].forEach((k) => {
+  $(k).oninput = (e) => { setSlider(k, +e.target.value); reframe(); };
+});
+// click the photo (in story mode) to set the zoom center there
+out.addEventListener('click', (e) => {
+  if (state.format !== 'story' || !lastPlace) return;
+  const r = out.getBoundingClientRect();
+  const cx = (e.clientX - r.left) * out.width / r.width, cy = (e.clientY - r.top) * out.height / r.height;
+  const { dx, dy, dw, dh } = lastPlace;
+  setSlider('fx', Math.round(clamp((cx - dx) / dw, 0, 1) * 100));
+  setSlider('fy', Math.round(clamp((cy - dy) / dh, 0, 1) * 100));
+  reframe();
+});
+
+// ---------- input ----------
+let thumbUrl = null;
+function loadFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+    const w = Math.round(img.width * s), h = Math.round(img.height * s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, w, h);
+    state.src = cx.getImageData(0, 0, w, h);
+    state.filtered = null;
+    work.width = orig.width = w; work.height = orig.height = h;
+    ogctx.putImageData(state.src, 0, 0);
+    out.hidden = false; $('empty').hidden = true; $('compare').hidden = false; $('info').hidden = false;
+    if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+    thumbUrl = URL.createObjectURL(file); $('thumb').src = thumbUrl; $('thumb').hidden = false;
+    $('dropText').textContent = file.name;
+    $('shuffle').disabled = false; $('download').disabled = false;
+    render();
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+$('scale').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-scale]');
+  if (!btn) return;
+  $('scale').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === btn));
+  state.scale = btn.dataset.scale; finish(); updateBadges();
+});
+$('shuffle').addEventListener('click', () => { state.seed = (Math.random() * 1e9) | 0; render(); });
+$('download').addEventListener('click', () => {
+  const active = state.order.filter((id) => state.on[id]).join('+') || 'original';
+  const a = document.createElement('a');
+  a.download = `${active}-${state.scale}${state.format === 'story' ? '-story' : ''}.png`;
+  a.href = out.toDataURL('image/png'); a.click();
+});
+$('file').addEventListener('change', (e) => loadFile(e.target.files[0]));
+
+const drop = $('drop');
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+
+const cmp = $('compare');
+cmp.addEventListener('pointerdown', () => state.src && frame(orig));
+cmp.addEventListener('pointerup', reframe);
+cmp.addEventListener('pointerleave', reframe);
+</script>
+</body>
+</html>
