@@ -7,14 +7,14 @@ A standalone glitch photo editor in one file (`index.html`: plain HTML, CSS and 
 ### Filters tab
 Four pixel filters. You can turn on any combination; they run in order, and **↑ Earlier / ↓ Later** changes that order.
 
-| Filter | What it does | Reference image |
-|---|---|---|
-| **Data Glitch** | Streaks pulled left from an anchor column, color noise, displaced blocks, RGB split, LED/scanline grid, darken | `WhatsApp … 09.23.24.jpeg` |
-| **Slice Shift** | Horizontal bands shifted sideways (sometimes vertically repeated) | `WhatsApp … 09.23.34.jpeg` |
-| **Ghost Smear** | Blurred offset "double exposure" plus horizontal smear streaks | `WhatsApp … 09.23.45.jpeg` |
-| **Chroma Melt** | Wavy diagonal warp (stair-stepped), horizontal smear, rainbow false color (hue cycles with brightness), grain | `colours.jpeg` |
+| Filter | What it does |
+|---|---|
+| **Data Glitch** | Streaks pulled left from an anchor column, color noise, displaced blocks, RGB split, LED/scanline grid, darken |
+| **Slice Shift** | Horizontal bands shifted sideways (sometimes vertically repeated) |
+| **Ghost Smear** | Blurred offset "double exposure" plus horizontal smear streaks |
+| **Chroma Melt** | Wavy diagonal warp (stair-stepped), horizontal smear, rainbow false color (hue cycles with brightness), grain |
 
-Each filter has the signature `fn(img {width, height, data}, p {param: 0..1}, R) → Uint8ClampedArray`, where `R` is a seeded random generator (mulberry32). **Reshuffle** changes the seed, so the same settings give a new random layout. The `FILTERS` array drives the UI: each entry has its name, thumbnail and `[key, label, default]` sliders.
+Each filter has the signature `fn(img {width, height, data}, p {param: 0..1}, R) → Uint8ClampedArray`, where `R` is a seeded random generator (mulberry32). **Reshuffle** changes the seed, so the same settings give a new random layout. The `FILTERS` array drives the UI: each entry has its name, an optional thumbnail image and `[key, label, default]` sliders.
 
 ### Color tab
 - **Tone:** Color / Gray (gray is applied after the filters).
@@ -52,6 +52,6 @@ photo → [filters, in order, seeded] → cache → gray? → color grade → wo
 - **Port to the scope's camera:** the color grade is cheap and would fit well (tint from pitch, strength from loudness; it also hides the NoIR purple cast). Chroma Melt fits too, but measure the camera fps first (~35 ms/frame at 820×616). See `../CLAUDE.md`.
 
 ## Notes
-- Images (`.jpg`, `.jpeg`, `.png`) are git-ignored in this folder, so the 4 reference images used as filter thumbnails only exist locally. In a fresh clone the page still works, but the thumbnails will be blank.
-- No server is needed: `file://` works, because the thumbnails are plain `<img>` tags, and photos are read from the file picker / drop.
+- Images (`.jpg`, `.jpeg`, `.png`) are git-ignored in this folder and kept local. The filter cards point to local thumbnail images; without them the page still works, the thumbnails are just blank.
+- No server is needed: `file://` works, and photos are read from the file picker / drop.
 - To check after editing: extract the `<script>` and run `node --check`; for the UI, a headless Chrome screenshot (`--screenshot`) works well.
