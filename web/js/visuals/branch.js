@@ -193,6 +193,7 @@ export class BranchVisuals {
     const threshold = Math.max(this.noiseFloor * sensitivityToMultiplier(this.params.sensitivity), ABSOLUTE_MIN_RMS);
     const rising = rms > threshold && this.prevRms <= threshold;
     this.lastRms = rms; this.lastThreshold = threshold;
+    if (rms < (this.app.gateRms?.() || 0)) { this.prevRms = rms; return; } // noise gate: idle input spawns nothing
     if (rising && now - this.lastOnsetAt > REFRACTORY_MS) {
       ring.read(head - PITCH_N, PITCH_N, this._pitchBuf);
       const pitch = detectPitch(this._pitchBuf, this.app.sampleRate);

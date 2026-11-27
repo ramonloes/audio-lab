@@ -132,14 +132,17 @@ export class CameraView {
     let s2 = 0;
     for (let i = 0; i < N; i++) s2 += x[i] * x[i];
     const db = 20 * Math.log10(Math.sqrt(s2 / N) + 1e-9);
-    const target = clamp01((db + 50) / 44);
+    const gate = app.state.gateDb;                     // noise gate: map gate..-6 dBFS -> 0..1, below = clean
+    const lo = gate != null ? Math.min(gate, -10) : -50;
+    const gated = gate != null && db < gate;
+    const target = gated ? 0 : clamp01((db - lo) / (-6 - lo));
     this.level = target > this.level ? target : this.level + (target - this.level) * Math.min(1, dt / 0.15);
     // Note onsets from spectral flux (same detector family as Tempo).
     const tl = app.timeline;
     if (!app.state.frozen) {
       for (let c = Math.max(this._sgSeen, tl.sgCount - 8); c < tl.sgCount; c++) {
         const f = tl.flux[c % tl.sgCap], prev = tl.flux[(c - 1 + tl.sgCap) % tl.sgCap];
-        if (f > ONSET_MIN_FLUX && f > prev && now - this._lastOnset > 100) {
+        if (!gated && f > ONSET_MIN_FLUX && f > prev && now - this._lastOnset > 100) {
           this._lastOnset = now; this.punch = 1;
           if (this.s.seed === 'notes') this.seedVal = (Math.random() * 1e9) | 0;
           this.onsets = (this.onsets || 0) + 1;

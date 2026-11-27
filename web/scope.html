@@ -34,6 +34,8 @@
       <button data-view="readouts">Readouts</button>
       <button data-view="chat">Chat</button>
     </div>
+    <button id="btn-hum" class="btn visuals-btn" title="Remove mains hum: narrow notches at 60, 120, 180 … 12000 Hz. Affects the views and analysis; ● Rec still saves the raw audio">Hum ✕</button>
+    <button id="btn-gate" class="btn visuals-btn" title="Noise gate for Visuals and Camera. Click while nothing is playing: it measures the idle level for 1 s and sets the gate 4 dB above it. Click again to turn it off.">Gate</button>
     <button id="btn-camera" class="btn visuals-btn" title="Pi camera with glitch filters driven by the signal">◉ Camera</button>
     <button id="btn-visuals" class="btn visuals-btn" title="Swap the scope views for generative visuals driven by the signal">✦ Visuals</button>
     <div class="spacer"></div>
@@ -47,8 +49,10 @@
         <div class="panel-head">
           <span class="title">Camera · Glitch</span><span class="meta" id="meta-camera"></span>
           <span class="hint">Pi video · filters follow loudness, notes, brightness and pitch</span>
+          <button class="mini" id="btn-camera-rec" title="Record the filtered camera video and the Bela audio as two files (video + .wav), saved to Downloads">● Rec</button>
           <button class="mini" id="btn-camera-knobs" title="Hide / show the whole controls column">▴ Hide controls</button>
           <button class="mini" id="btn-camera-reset" title="Restore default settings">Reset</button>
+          <button class="mini" data-fullscreen="panel-camera" title="Full screen: only the camera image, no tabs or bars (Esc to exit)">⛶</button>
           <a class="info" href="/#camera" target="scope-info" title="What is this?">ⓘ</a>
         </div>
         <div class="cam-body">
@@ -63,6 +67,7 @@
           <span class="hint">a tree per note, plus sprouts while a sound holds · x = pitch · height + size = brightness</span>
           <button class="mini" id="btn-visuals-knobs" title="Hide / show the controls">▴ Hide controls</button>
           <button class="mini" id="btn-visuals-reset" title="Restore default parameters">Reset</button>
+          <button class="mini" data-fullscreen="panel-visuals" title="Full screen: only the visuals, no tabs or bars (Esc to exit)">⛶</button>
         </div>
         <div class="vis-controls" id="vis-controls"></div>
         <div class="panel-body"><canvas id="cv-visuals"></canvas><div class="vignette"></div><div class="scanlines"></div></div>

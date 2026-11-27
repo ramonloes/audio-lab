@@ -11,6 +11,8 @@ import { SpectrogramView } from './views/spectrogram.js';
 import { fmtHz } from './views/common.js';
 import { Chat } from './chat.js';
 import { CameraView } from './camera/view.js';
+import { Recorder } from './camera/recorder.js';
+import { HumFilter } from './dsp/hum.js';
 import { estimateTempo } from './dsp/tempo.js';
 import { SG_HOP } from './source/timeline.js';
 import { BranchVisuals, DEFAULT_PARAMS, PARAMS_VERSION } from './visuals/branch.js';
@@ -56,6 +58,8 @@ class App {
       historyExpanded: !!saved.historyExpanded,
       visKnobs: saved.visKnobs !== false,
       camera: saved.camera || null,
+      hum: !!saved.hum,
+      gateDb: typeof saved.gateDb === 'number' ? saved.gateDb : null, // null = gate off
       visParams: { ...DEFAULT_PARAMS, ...(saved.visVersion === PARAMS_VERSION ? saved.visParams : {}) },
     };
     this.sampleRate = 44100;
@@ -82,6 +86,14 @@ class App {
     this.camera = new CameraView($('cv-camera'), this, {
       metaEl: $('meta-camera'), controlsEl: $('cam-controls'), settings: this.state.camera, onChange: () => this.save(),
     });
+    this.recorder = new Recorder({
+      canvas: this.camera.proc, getSampleRate: () => this.sampleRate,
+      onState: (on, sec) => {
+        const b = $('btn-camera-rec');
+        b.classList.toggle('rec', on);
+        b.textContent = on ? `■ Stop ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : '● Rec';
+      },
+    });
     this.chat = new Chat(this);
     this.bindUi();
     this.applyVisibility();
@@ -92,12 +104,13 @@ class App {
   makeBuffers() {
     this.ring = new RingBuffer(Math.round(this.sampleRate * CAPACITY_SECONDS));
     this.timeline = new Timeline(this.ring, this.sampleRate);
+    this.hum = new HumFilter(this.sampleRate);
   }
 
   save() {
-    const { fftSize, historySeconds, visible, historyExpanded, visParams, visKnobs } = this.state;
+    const { fftSize, historySeconds, visible, historyExpanded, visParams, visKnobs, hum, gateDb } = this.state;
     const camera = this.camera?.s;
-    localStorage.setItem('scope.settings', JSON.stringify({ fftSize, historySeconds, visible, historyExpanded, visParams, visKnobs, visVersion: PARAMS_VERSION, camera }));
+    localStorage.setItem('scope.settings', JSON.stringify({ fftSize, historySeconds, visible, historyExpanded, visParams, visKnobs, visVersion: PARAMS_VERSION, camera, hum, gateDb }));
   }
 
   // ---------- data ----------
@@ -116,7 +129,9 @@ class App {
         this.setStatus('connected');
       },
       onSamples: (s) => {
+        this.recorder?.addAudio(s); // records even while the view is frozen
         if (this.state.frozen) return; // freeze = stop capturing
+        if (this.state.hum) s = this.hum.process(s); // views/analysis see the cleaned signal; Rec keeps raw
         this.ring.push(s);
         this.timeline.push(s);
       },
@@ -124,6 +139,22 @@ class App {
     });
     this.stream.start();
   }
+
+  // Idle level of the last second (95th percentile of 23 ms RMS blocks, so a stray click doesn't count) + 4 dB.
+  learnGate() {
+    const B = 1024, n = Math.floor(this.sampleRate / B), head = this.ring.written, x = new Float32Array(B), dbs = [];
+    for (let b = 0; b < n; b++) {
+      this.ring.read(head - (b + 1) * B, B, x);
+      let s2 = 0;
+      for (let i = 0; i < B; i++) s2 += x[i] * x[i];
+      dbs.push(20 * Math.log10(Math.sqrt(s2 / B) + 1e-9));
+    }
+    dbs.sort((a, b) => a - b);
+    return Math.min(-6, dbs[Math.floor(dbs.length * 0.95)] + 4);
+  }
+
+  // Gate as linear RMS (0 when off). Visuals and Camera ignore anything below it.
+  gateRms() { return this.state.gateDb == null ? 0 : 10 ** (this.state.gateDb / 20); }
 
   setStatus(st) {
     const el = $('conn');
@@ -254,6 +285,8 @@ class App {
       mode: this.state.frozen ? 'frozen' : 'live',
       cursorSecondsBeforeNow: r1((this.ring.written - this.cursor()) / sr, 3),
       sampleRate: sr,
+      gateDb: this.state.gateDb ?? "off",
+      humFilter: this.state.hum ? "on (notches at every 60 Hz multiple up to 12 kHz, 2-12 Hz wide; views show cleaned signal)" : "off",
       settings: {
         fftWindowSamples: this.state.fftSize,
         fftWindowMs: r1((this.state.fftSize / sr) * 1000),
@@ -337,6 +370,28 @@ class App {
     });
     $('btn-camera-knobs').addEventListener('click', () => { this.camera.toggleControls(); this.applyVisibility(); });
     $('btn-camera-reset').addEventListener('click', () => this.camera.reset());
+    $('btn-camera-rec').addEventListener('click', () => this.recorder.toggle());
+    $('btn-gate').addEventListener('click', () => {
+      if (this.state.gateDb != null || this._learning) { this.state.gateDb = null; this._learning = false; this.applyVisibility(); this.save(); return; }
+      this._learning = true; this.applyVisibility();
+      setTimeout(() => {
+        if (!this._learning) return;
+        this._learning = false;
+        this.state.gateDb = this.learnGate();
+        this.applyVisibility(); this.save();
+      }, 1000);
+    });
+    $('btn-hum').addEventListener('click', () => {
+      this.state.hum = !this.state.hum;
+      if (this.state.hum) this.hum = new HumFilter(this.sampleRate); // fresh state, no old ringing
+      this.applyVisibility(); this.save();
+    });
+    // ⛶: show just that panel's canvas full screen (Esc or double-click exits).
+    for (const b of document.querySelectorAll('[data-fullscreen]')) {
+      const panel = $(b.dataset.fullscreen);
+      b.addEventListener('click', () => panel.requestFullscreen?.().catch(() => {}));
+      panel.addEventListener('dblclick', () => document.fullscreenElement === panel && document.exitFullscreen());
+    }
     $('btn-visuals-knobs').addEventListener('click', () => {
       this.state.visKnobs = !this.state.visKnobs;
       this.applyVisibility(); this.save();
@@ -386,7 +441,12 @@ class App {
     for (const b of document.querySelectorAll('#toggles button')) b.classList.toggle('on', !!v[b.dataset.view]);
     $('btn-visuals').classList.toggle('on', !!v.visuals);
     $('btn-camera').classList.toggle('on', !!v.camera);
+    $('btn-hum').classList.toggle('on', this.state.hum);
+    const g = this.state.gateDb;
+    $('btn-gate').classList.toggle('on', g != null || !!this._learning);
+    $('btn-gate').textContent = this._learning ? 'Gate: listening…' : g != null ? `Gate ${g.toFixed(0)} dB` : 'Gate';
     this.camera?.setActive(!!v.camera);
+    if (!v.camera) this.recorder?.stop(); // hidden camera stops drawing, so end the take
     if (this.camera) $('btn-camera-knobs').textContent = this.camera.s.showControls ? '▴ Hide controls' : '▾ Show controls';
     $('vis-controls').classList.toggle('hidden', !this.state.visKnobs);
     $('btn-visuals-knobs').textContent = this.state.visKnobs ? '▴ Hide controls' : '▾ Show controls';
