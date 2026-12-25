@@ -35,9 +35,9 @@ After editing `server/server.js` restart the server. After editing `web/`, reloa
 | `web/js/dsp/` | `fft.js` · `analysis.js` (McLeod pitch, note, levels, centroid, peaks) · `tempo.js` (flux onsets → autocorrelation BPM) · `hum.js` (Hum ✕: 200 notches at 60·k Hz up to 12 kHz, applied before the ring buffer). |
 | `web/js/views/` | Canvas views. `common.js` has shared margins + time-axis interactions. |
 | `web/js/visuals/branch.js` | Branch visuals (from the user's `visual_art_test/docs/pluck-scope.html`) + "Follow signal" spawning. |
-| `web/js/camera/` | `filters.js` (ported unchanged from `filter_experiments/index.html`) · `view.js` (stream decode, audio→filter mapping, controls) · `recorder.js` (● Rec: canvas → MP4/WebM + raw WAV). |
+| `web/js/camera/` | `filters.js` (ported unchanged from the filters now in `filter_experiments/lib/fx.js`) · `view.js` (stream decode, audio→filter mapping, controls) · `recorder.js` (● Rec: canvas → MP4/WebM + raw WAV). |
 | `web/index.html` | Info page: one card per view/readout (anchors used by ⓘ buttons). |
-| `filter_experiments/` | Standalone photo glitch editor (`index.html`, open directly in a browser), where filters are prototyped. Has Chroma Melt, color grade (tint + RGB) and Instagram Story 9:16 framing, which are **not** ported to the camera yet. |
+| `filter_experiments/` | Separate glitch photo/video editor where filters are prototyped (`node server.mjs` → :8091; see its README). Processing is in `lib/fx.js` (shared by the page and a Node + ffmpeg video renderer). Has Chroma Melt, color grade (tint + RGB) and Instagram Story 9:16 framing, which are **not** ported to the camera yet. |
 | `scripts/` | `deploy-bela.sh`, `pi-preview.mjs` (standalone camera preview), `test-pi-stream.mjs` (fps/bandwidth test). |
 
 ## Conventions

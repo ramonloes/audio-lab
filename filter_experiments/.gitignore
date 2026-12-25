@@ -5,3 +5,13 @@
 *.JPG
 *.JPEG
 *.PNG
+
+# Videos: uploads (temporary, while the server runs) and rendered results
+uploads/
+output/
+*.mp4
+*.mov
+*.MP4
+*.MOV
+*.m4v
+*.webm

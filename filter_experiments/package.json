@@ -1,0 +1,9 @@
+{
+  "name": "filter-experiments",
+  "private": true,
+  "type": "module",
+  "description": "Glitch photo/video editor: browser preview + local Node/ffmpeg video renderer",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}
